@@ -174,6 +174,7 @@ export class Renderer3D {
   private readonly hemi = new THREE.HemisphereLight(0xbcd4ee, 0x4a5a30, 0.6);
 
   private readonly heights = new Float32Array((COLS + 1) * (ROWS + 1));
+  private readonly groundMesh: THREE.Mesh;
   private readonly groundGeo: THREE.PlaneGeometry;
   private readonly groundMat: THREE.MeshStandardMaterial;
   private readonly groundData = new Uint8Array(COLS * ROWS * 4);
@@ -218,6 +219,7 @@ export class Renderer3D {
   private world: World | null = null;
   private structVersion = -1;
   private lastTick = -1;
+  private lastGroundRev = -1;
   private lastClock = performance.now();
   private frameNo = 0;
   private topDown = false;
@@ -296,9 +298,9 @@ export class Renderer3D {
         diffuseColor.rgb *= 0.8 + 0.28 * dnF + 0.14 * dnC;`,
       );
     };
-    const ground = new THREE.Mesh(this.groundGeo, this.groundMat);
-    ground.receiveShadow = true;
-    this.scene.add(ground);
+    this.groundMesh = new THREE.Mesh(this.groundGeo, this.groundMat);
+    this.groundMesh.receiveShadow = true;
+    this.scene.add(this.groundMesh);
 
     // surroundings: kerb, street and city lawn as rings around the park (holes so the pond can dip below)
     const ring = (outerW: number, outerH: number, innerW: number, innerH: number): THREE.ShapeGeometry => {
@@ -455,8 +457,9 @@ export class Renderer3D {
   // ------------------------------------------------------------------ camera
 
   setLeftOrbit(on: boolean): void {
+    // -1 disables the left button so OrbitControls will not steal Pave/Building/Tree/Hedge clicks.
     this.controls.mouseButtons = {
-      LEFT: on ? THREE.MOUSE.ROTATE : (null as unknown as THREE.MOUSE),
+      LEFT: on ? THREE.MOUSE.ROTATE : (-1 as THREE.MOUSE),
       MIDDLE: THREE.MOUSE.PAN,
       RIGHT: on ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE,
     };
@@ -513,12 +516,18 @@ export class Renderer3D {
     return a + (b - a) * fy;
   }
 
-  /** Raycast onto the height field (ray-march a few fixed-point steps; far cheaper than mesh raycasting). */
+  /** Raycast onto the ground mesh, then the height field as a fallback. */
   cellAtEvent(e: PointerEvent | MouseEvent): { x: number; y: number } | null {
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
     const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.camera);
+    const hit = this.raycaster.intersectObject(this.groundMesh, false)[0];
+    if (hit) {
+      const x = Math.floor(hit.point.x / CELL_M + COLS / 2);
+      const y = Math.floor(hit.point.z / CELL_M + ROWS / 2);
+      if (x >= 0 && y >= 0 && x < COLS && y < ROWS) return { x, y };
+    }
     const o = this.raycaster.ray.origin;
     const d = this.raycaster.ray.direction;
     if (d.y > -1e-4) return null;
@@ -996,9 +1005,11 @@ export class Renderer3D {
       this.rebuildInstances(w);
       this.lastTick = -1;
     }
-    // ground texture: only when the sim has moved on (wear changes slowly; every other frame is plenty)
-    if (sim.tickCount !== this.lastTick && (this.frameNo & 1) === 0 || this.lastTick < 0) {
+    // Refresh the ground when the sim has moved on (every other frame is plenty) or
+    // immediately after the player paints or erases sidewalk.
+    if (this.lastTick < 0 || w.groundRev !== this.lastGroundRev || (sim.tickCount !== this.lastTick && (this.frameNo & 1) === 0)) {
       this.lastTick = sim.tickCount;
+      this.lastGroundRev = w.groundRev;
       paintGroundColors(sim, this.groundData, { canopyShade: 0.12, wetDarken: 0.2 });
       this.groundTex.needsUpdate = true;
     }

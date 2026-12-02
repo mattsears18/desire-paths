@@ -65,11 +65,11 @@ export function paintGroundColors(sim: Sim, data: Uint8Array | Uint8ClampedArray
     let m = s;
     if (t === T.PAVED) {
       const k = Math.min(1, wr / (paveT * 1.6));
-      r = 180 - 28 * k; g = 176 - 28 * k; b = 166 - 26 * k;
+      r = 198 - 22 * k; g = 192 - 20 * k; b = 178 - 18 * k;
       m = 1 + (s - 1) * 0.35;
     } else if (t === T.SIDEWALK) {
       const k = Math.min(1, wr / (paveT * 2));
-      r = 206 - 24 * k; g = 202 - 24 * k; b = 192 - 24 * k;
+      r = 232 - 18 * k; g = 226 - 16 * k; b = 210 - 14 * k;
       m = 1 + (s - 1) * 0.3;
     } else if (t === T.BUILDING) {
       r = 150; g = 146; b = 138; m = 1;

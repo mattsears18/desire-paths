@@ -64,6 +64,8 @@ const el = {
   valDecay: $("#val-decay"),
   valDirt: $("#val-dirt"),
   valPave: $("#val-pave"),
+  wear: $<HTMLInputElement>("#wear"),
+  valWear: $("#val-wear"),
   statTick: $("#stat-tick"),
   statWalkers: $("#stat-walkers"),
   statPaved: $("#stat-paved"),
@@ -100,6 +102,7 @@ function refreshLabels(): void {
   el.valDecay.textContent = p.decayRate.toFixed(4);
   el.valDirt.textContent = String(p.dirtThreshold);
   el.valPave.textContent = String(p.paveThreshold);
+  el.valWear.textContent = p.wearDeposit.toFixed(2);
 }
 
 function syncParamsToControls(): void {
@@ -110,6 +113,7 @@ function syncParamsToControls(): void {
   el.decay.value = String(p.decayRate);
   el.dirt.value = String(p.dirtThreshold);
   el.pave.value = String(p.paveThreshold);
+  el.wear.value = String(p.wearDeposit);
   el.paving.checked = p.pavingEnabled;
   el.seed.value = String(sim.seed);
   refreshLabels();
@@ -124,6 +128,7 @@ el.social.addEventListener("input", () => { sim.params.social = Number(el.social
 el.decay.addEventListener("input", () => { sim.params.decayRate = Number(el.decay.value); refreshLabels(); });
 el.dirt.addEventListener("input", () => { sim.params.dirtThreshold = Number(el.dirt.value); refreshLabels(); });
 el.pave.addEventListener("input", () => { sim.params.paveThreshold = Number(el.pave.value); refreshLabels(); });
+el.wear.addEventListener("input", () => { sim.params.wearDeposit = Number(el.wear.value); refreshLabels(); });
 el.paving.addEventListener("change", () => { sim.params.pavingEnabled = el.paving.checked; });
 
 el.pause.addEventListener("click", () => {
@@ -215,6 +220,7 @@ let rightDown: { x: number; y: number } | null = null;
 
 canvas.addEventListener("pointerdown", (e) => {
   if (sim.dayActive) return;
+  const t: Tool = e.shiftKey ? "hedge" : tool;
   const cell = renderer.cellAtEvent(e);
   if (e.button === 2) {
     if (renderer.orbits) {
@@ -233,10 +239,11 @@ canvas.addEventListener("pointerdown", (e) => {
     }
     return;
   }
-  if (e.button !== 0 || !cell) return;
-  const t: Tool = e.shiftKey ? "hedge" : tool;
-  if (t === "view") return;
+  if (e.button !== 0 || t === "view") return;
+  // Don't let OrbitControls swallow the left click while an edit tool is active.
   e.preventDefault();
+  e.stopPropagation();
+  if (!cell) return;
   if (t === "pave") {
     painting = e.altKey || e.ctrlKey ? "erase" : "pave";
     lastCell = null;
@@ -249,7 +256,7 @@ canvas.addEventListener("pointerdown", (e) => {
   } else if (sim.world.placeBuildingAt(cell.x, cell.y, placeKind)) {
     sim.afterEdit(2);
   }
-});
+}, { capture: true });
 
 canvas.addEventListener("pointermove", (e) => {
   const cell = renderer.cellAtEvent(e);
@@ -454,4 +461,4 @@ function clampInt(raw: string, lo: number, hi: number): number {
 }
 
 // Test hook so headless runs can drive the sim without clicking: window.__dp
-(window as unknown as { __dp: unknown }).__dp = { sim, renderer, setMode, setTool, setWeather };
+(window as unknown as { __dp: unknown }).__dp = { sim, renderer, setMode, setTool, setWeather, brushRadius, strokeAt: (x: number, y: number, erase = false) => { painting = erase ? "erase" : "pave"; lastCell = null; strokeTo(x, y); painting = null; lastCell = null; } };

@@ -55,6 +55,8 @@ export class World {
   sidewalkCount = 0;
   /** Bumped whenever obstacles/buildings/trees/doors change; the renderer caches on it. */
   structVersion = 0;
+  /** Bumped when sidewalks are painted or erased so the 3D ground texture can refresh immediately. */
+  groundRev = 0;
   seed: number;
   private rng: () => number;
   private nextId = 1;
@@ -373,6 +375,7 @@ export class World {
         placed++;
       }
     }
+    if (placed > 0) this.groundRev++;
     return placed > 0 ? 1 : blocked ? -1 : 0;
   }
 
@@ -394,6 +397,7 @@ export class World {
         any = true;
       }
     }
+    if (any) this.groundRev++;
     return any;
   }
 
