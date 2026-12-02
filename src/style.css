@@ -369,3 +369,22 @@ button:disabled { opacity: 0.45; cursor: default; }
   background: rgba(18, 19, 15, 0.6); padding: 0.2rem 0.55rem; border-radius: 3px; pointer-events: none;
 }
 #hud { z-index: 2; }
+
+/* Don't let the flex panel squash sections (overflow:hidden on .seg would collapse them). */
+#panel > * { flex-shrink: 0; }
+
+
+details.tuning {
+  border: 1px solid var(--panel-edge);
+  border-radius: 4px;
+  padding: 0.45rem 0.6rem 0.6rem;
+  background: #1c1e16;
+}
+details.tuning summary {
+  font-family: var(--sans);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  list-style: revert;
+}

@@ -34,7 +34,7 @@
         </div>
       </div>
       <aside id="panel">
-        <details class="howto" open>
+        <details class="howto">
           <summary>How to play</summary>
           <p>
             A 160 × 100 m park in 3D. People come from the gates and buildings, follow the clock (commute, lunch,
@@ -104,41 +104,48 @@
           <button type="button" id="new-seed">New seed</button>
         </div>
 
-        <details class="tuning">
+        <p class="section-label">People &amp; paths</p>
+        <label class="ctrl">
+          <span class="name">Walkers</span>
+          <span class="val" id="val-walkers">240</span>
+          <input id="walkers" type="range" min="0" max="300" step="1" value="240" />
+        </label>
+        <label class="ctrl">
+          <span class="name">Speed</span>
+          <span class="val" id="val-speed">4.0×</span>
+          <input id="speed" type="range" min="0.25" max="8" step="0.25" value="4" />
+        </label>
+        <label class="ctrl">
+          <span class="name">Dirt threshold</span>
+          <span class="val" id="val-dirt">6</span>
+          <input id="dirt" type="range" min="2" max="20" step="0.5" value="6" />
+        </label>
+        <label class="ctrl">
+          <span class="name">Pave threshold</span>
+          <span class="val" id="val-pave">22</span>
+          <input id="pave" type="range" min="8" max="60" step="1" value="22" />
+        </label>
+        <label class="check">
+          <input id="paving" type="checkbox" checked />
+          Auto-paving by traffic
+        </label>
+
+        <details class="tuning" open>
           <summary>Tuning</summary>
-          <label class="ctrl">
-            <span class="name">Walkers</span>
-            <span class="val" id="val-walkers">240</span>
-            <input id="walkers" type="range" min="0" max="300" step="1" value="240" />
-          </label>
-          <label class="ctrl">
-            <span class="name">Speed</span>
-            <span class="val" id="val-speed">4.0×</span>
-            <input id="speed" type="range" min="0.25" max="8" step="0.25" value="4" />
-          </label>
           <label class="ctrl">
             <span class="name">Social following</span>
             <span class="val" id="val-social">0.9</span>
             <input id="social" type="range" min="0" max="3" step="0.1" value="0.9" />
           </label>
           <label class="ctrl">
-            <span class="name">Decay</span>
+            <span class="name">Grass recovery</span>
             <span class="val" id="val-decay">0.0018</span>
             <input id="decay" type="range" min="0" max="0.01" step="0.0002" value="0.0018" />
           </label>
           <label class="ctrl">
-            <span class="name">Dirt threshold</span>
-            <span class="val" id="val-dirt">6</span>
-            <input id="dirt" type="range" min="2" max="20" step="0.5" value="6" />
-          </label>
-          <label class="ctrl">
-            <span class="name">Pave threshold</span>
-            <span class="val" id="val-pave">22</span>
-            <input id="pave" type="range" min="8" max="60" step="1" value="22" />
-          </label>
-          <label class="check">
-            <input id="paving" type="checkbox" checked />
-            Auto-paving by traffic
+            <span class="name">Wear per step</span>
+            <span class="val" id="val-wear">0.90</span>
+            <input id="wear" type="range" min="0.2" max="3" step="0.05" value="0.9" />
           </label>
         </details>
 

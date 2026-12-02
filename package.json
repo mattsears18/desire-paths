@@ -8,7 +8,9 @@
     "build": "tsc --noEmit && vite build --outDir site",
     "preview": "vite preview --host 0.0.0.0 --port 5173 --outDir site",
     "headless": "esbuild scripts/headless.ts --bundle --platform=node --format=esm --outfile=/tmp/dp-headless.mjs --log-level=warning && node /tmp/dp-headless.mjs",
-    "planner-check": "esbuild scripts/planner.ts --bundle --platform=node --format=esm --outfile=/tmp/dp-planner.mjs --log-level=warning && node /tmp/dp-planner.mjs"
+    "planner-check": "esbuild scripts/planner.ts --bundle --platform=node --format=esm --outfile=/tmp/dp-planner.mjs --log-level=warning && node /tmp/dp-planner.mjs",
+    "stuck-check": "esbuild scripts/stuck.ts --bundle --platform=node --format=esm --outfile=/tmp/dp-stuck.mjs --log-level=warning && node /tmp/dp-stuck.mjs",
+    "pave-check": "esbuild scripts/pave-check.ts --bundle --platform=node --format=esm --outfile=/tmp/dp-pave.mjs --log-level=warning && node /tmp/dp-pave.mjs"
   },
   "devDependencies": {
     "@types/three": "^0.187.0",
