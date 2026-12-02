@@ -245,21 +245,7 @@ input[type="range"]::-moz-range-thumb {
   font-weight: 500;
 }
 
-@media (max-width: 840px) {
-  #app {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr auto;
-    grid-template-areas:
-      "header"
-      "stage"
-      "panel";
-  }
-  aside#panel {
-    border-left: 0;
-    border-top: 1px solid var(--panel-edge);
-    max-height: 42vh;
-  }
-}
+/* Mobile layout is in the max-width: 767px block at the end of this file. */
 
 /* ---- round 1 additions ---- */
 #stage { position: relative; }
@@ -387,4 +373,342 @@ details.tuning summary {
   text-transform: uppercase;
   color: var(--muted);
   list-style: revert;
+}
+
+
+/* ---- mobile (phones): landscape drawer + portrait bottom sheet ---- */
+@media (max-width: 767px), (max-height: 540px) and (max-width: 1024px) {
+  html, body {
+    height: 100dvh;
+    height: 100vh;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: #121310;
+  }
+  body {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  #app {
+    height: 100dvh;
+    height: 100%;
+    display: block;
+    position: relative;
+    overflow: hidden;
+  }
+  header { display: none; }
+  #stage {
+    position: absolute;
+    inset: 0;
+    padding: 0;
+    z-index: 0;
+  }
+  #view { inset: 0; }
+  #cam-help { display: none; }
+
+  #hud { display: none; } /* clock and weather live in the sheet */
+
+  #view-ctl {
+    top: max(8px, env(safe-area-inset-top));
+    right: max(8px, env(safe-area-inset-right));
+    gap: 0.25rem;
+  }
+  #view-ctl button {
+    font-size: 0.68rem;
+    padding: 0.22rem 0.4rem;
+  }
+
+  /* Panel chrome is real on mobile (on desktop the wrappers are display:contents). */
+  #sheet-handle, #sheet-summary { display: flex; }
+  #sheet-chrome, #sheet-body { display: flex; flex-direction: column; }
+
+  #sheet-handle {
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    width: 100%;
+    background: transparent;
+    border: 0;
+    color: var(--muted);
+    padding: 0.35rem 0 0.15rem;
+    cursor: grab;
+    touch-action: none;
+  }
+  #sheet-handle .grabber {
+    display: block;
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: #5a5c50;
+  }
+  .sheet-handle-label { font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; }
+
+  #sheet-summary {
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.65rem;
+    padding: 0 0.2rem 0.35rem;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+  #sheet-clock { font-family: var(--mono); font-size: 1rem; color: #f0e6c8; }
+  #sheet-score-wrap b { font-family: var(--font); font-size: 1.15rem; color: #f0e6c8; margin-left: 0.15rem; }
+
+  /* Collapsed: only chrome, tools, actions. */
+  #panel[data-sheet="collapsed"] .howto,
+  #panel[data-sheet="collapsed"] .hint,
+  #panel[data-sheet="collapsed"] .section-label,
+  #panel[data-sheet="collapsed"] .score,
+  #panel[data-sheet="collapsed"] .legend,
+  #panel[data-sheet="collapsed"] .stats,
+  #panel[data-sheet="collapsed"] .seed-row,
+  #panel[data-sheet="collapsed"] .ctrl,
+  #panel[data-sheet="collapsed"] .check,
+  #panel[data-sheet="collapsed"] details.tuning,
+  #panel[data-sheet="collapsed"] .seg3,
+  #panel[data-sheet="collapsed"] p.section-label {
+    display: none;
+  }
+  /* Hide weather/world labels and their sections by hiding anything after actions when collapsed — see extra class. */
+  #panel[data-sheet="collapsed"] #sheet-extra { display: none; }
+
+  /* ---- portrait: bottom sheet ---- */
+  @media (orientation: portrait) {
+    #hud { /* clock also lives in the sheet; keep a tiny one so the park isn't covered */ }
+    aside#panel {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      top: auto;
+      z-index: 4;
+      width: 100%;
+      max-height: none;
+      height: var(--sheet-h, auto);
+      border-left: 0;
+      border-top: 1px solid var(--panel-edge);
+      border-radius: 14px 14px 0 0;
+      padding: 0 0.85rem calc(0.7rem + env(safe-area-inset-bottom));
+      gap: 0;
+      box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+    #panel[data-sheet="collapsed"] { height: auto; }
+    #panel[data-sheet="half"] { height: 52dvh; }
+    #panel[data-sheet="full"] { height: calc(100dvh - 12px); }
+
+    #sheet-body {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      gap: 0.7rem;
+      padding-top: 0.35rem;
+    }
+    #panel[data-sheet="collapsed"] #sheet-body {
+      overflow: hidden;
+      flex: 0 0 auto;
+    }
+    #sheet-chrome { flex: 0 0 auto; }
+    .tools { margin-top: 0.15rem; }
+    .actions { margin-top: 0.4rem; }
+  }
+
+  /* ---- landscape: slim right drawer (the main mobile experience) ---- */
+  @media (orientation: landscape) {
+    aside#panel {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: auto;
+      z-index: 4;
+      height: 100%;
+      max-height: none;
+      width: var(--sheet-w, 68px);
+      border-left: 1px solid var(--panel-edge);
+      border-top: 0;
+      border-radius: 10px 0 0 10px;
+      padding: max(8px, env(safe-area-inset-top)) 0.55rem calc(0.55rem + env(safe-area-inset-bottom)) 0.55rem;
+      gap: 0;
+      box-shadow: -12px 0 40px rgba(0, 0, 0, 0.4);
+      overflow: hidden;
+    }
+    #panel[data-sheet="collapsed"] { width: calc(68px + env(safe-area-inset-right)); }
+    #panel[data-sheet="half"],
+    #panel[data-sheet="full"] { width: min(320px, 86vw); }
+
+    /* collapsed landscape: vertical toolbar */
+    #panel[data-sheet="collapsed"] #sheet-handle {
+      padding: 0.5rem 0 0.25rem;
+    }
+    #panel[data-sheet="collapsed"] #sheet-handle .grabber {
+      width: 4px;
+      height: 28px;
+    }
+    #panel[data-sheet="collapsed"] .sheet-handle-label { display: none; }
+    #panel[data-sheet="collapsed"] #sheet-summary {
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 0.2rem;
+      padding: 0 0 0.3rem;
+    }
+    #panel[data-sheet="collapsed"] #sheet-period,
+    #panel[data-sheet="collapsed"] #sheet-weather,
+    #panel[data-sheet="collapsed"] #sheet-score-wrap { display: none; }
+    #panel[data-sheet="collapsed"] #sheet-clock { font-size: 0.78rem; }
+    #panel[data-sheet="collapsed"] .seg {
+      grid-template-columns: 1fr;
+    }
+    #panel[data-sheet="collapsed"] .seg button + button { border-left: 0; border-top: 1px solid #454738; }
+    #panel[data-sheet="collapsed"] .seg button { padding: 0.3rem 0.2rem; font-size: 0.68rem; }
+    #panel[data-sheet="collapsed"] .tools {
+      grid-template-columns: 1fr !important;
+      gap: 0.3rem;
+    }
+    #panel[data-sheet="collapsed"] .tools button {
+      padding: 0.35rem 0.15rem;
+      font-size: 0.68rem;
+    }
+    #panel[data-sheet="collapsed"] .actions {
+      flex-direction: column;
+    }
+    #panel[data-sheet="collapsed"] .actions button {
+      font-size: 0.68rem;
+      padding: 0.35rem 0.2rem;
+    }
+    #panel[data-sheet="collapsed"] .subtool {
+      flex-wrap: wrap;
+      margin-top: 0.15rem;
+    }
+    #panel[data-sheet="collapsed"] .subname { display: none; }
+
+    #sheet-body {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      gap: 0.65rem;
+      padding-top: 0.3rem;
+    }
+    #panel[data-sheet="collapsed"] #sheet-body {
+      overflow: hidden;
+    }
+
+    /* keep view buttons off the drawer */
+    #app:has(#panel[data-sheet="collapsed"]) #view-ctl {
+      right: calc(68px + 8px + env(safe-area-inset-right));
+    }
+    #app:has(#panel[data-sheet="half"]) #view-ctl,
+    #app:has(#panel[data-sheet="full"]) #view-ctl {
+      right: calc(min(320px, 86vw) + 8px);
+    }
+  }
+
+  #sheet-extra { display: flex; flex-direction: column; gap: 0.7rem; }
+
+  .hint { display: none; }
+  #panel:not([data-sheet="collapsed"]) .actions {
+    position: sticky;
+    bottom: 0;
+    background: var(--panel);
+    padding-top: 0.35rem;
+    padding-bottom: 0.15rem;
+    z-index: 1;
+  }
+
+  /* larger slider thumbs for touch */
+  input[type="range"] { height: 6px; }
+  input[type="range"]::-webkit-slider-thumb { width: 22px; height: 22px; }
+  input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; }
+}
+
+/* desktop: wrappers disappear, handle/summary stay hidden */
+@media (min-width: 768px) and (min-height: 541px) {
+  #sheet-chrome, #sheet-body, #sheet-extra { display: contents; }
+  #sheet-handle, #sheet-summary { display: none; }
+  details.howto { order: -1; }
+  #view-fs { display: none; }
+  #play-gate, #rotate-hint { display: none !important; }
+}
+
+#play-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 11, 8, 0.78);
+  padding: 1.2rem;
+}
+#play-gate[hidden] { display: none; }
+.gate-card {
+  background: #25271e;
+  border: 1px solid var(--brass-dim);
+  border-radius: 10px;
+  padding: 1.3rem 1.4rem 1.2rem;
+  max-width: 22rem;
+  text-align: center;
+}
+.gate-card h2 {
+  font-family: var(--font);
+  margin: 0 0 0.4rem;
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+.gate-card p { color: var(--muted); margin: 0 0 1rem; line-height: 1.45; }
+.gate-card .primary {
+  width: 100%;
+  font-family: var(--sans);
+  font-size: 1rem;
+  background: #4a4224;
+  border: 1px solid var(--brass-dim);
+  color: #f6ecca;
+  padding: 0.7rem 0.8rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.gate-skip {
+  display: block;
+  width: 100%;
+  margin-top: 0.5rem;
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+  padding: 0.4rem;
+}
+
+#rotate-hint {
+  position: fixed;
+  z-index: 15;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(44px + env(safe-area-inset-top));
+  bottom: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  background: rgba(18, 19, 15, 0.92);
+  border: 1px solid var(--panel-edge);
+  color: #f0e6c8;
+  padding: 0.45rem 0.55rem 0.45rem 0.8rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  max-width: calc(100% - 24px);
+}
+#rotate-hint[hidden] { display: none; }
+#rotate-hint p { margin: 0; }
+#rotate-dismiss {
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  font-size: 1.2rem;
+  cursor: pointer;
+  padding: 0.1rem 0.35rem;
 }

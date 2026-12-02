@@ -2,7 +2,14 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#161714" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Desire Paths" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icon-180.png" />
     <title>Desire Paths</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
@@ -22,6 +29,7 @@
         <div id="view-ctl">
           <button type="button" id="view-reset" title="Back to the default orbit view">Reset view</button>
           <button type="button" id="view-top" title="Look straight down at the whole park">Top view</button>
+          <button type="button" id="view-fs" title="Full screen">Full screen</button>
         </div>
         <div id="cam-help">Drag: orbit · Right-drag: pan · Wheel: zoom</div>
         <div id="day-overlay" hidden>
@@ -33,7 +41,25 @@
           </div>
         </div>
       </div>
-      <aside id="panel">
+      <aside id="panel" data-sheet="collapsed">
+        <div id="sheet-chrome">
+          <button type="button" id="sheet-handle" aria-expanded="false" aria-controls="sheet-body" title="Open or close the menu">
+            <span class="grabber" aria-hidden="true"></span>
+            <span class="sheet-handle-label">Menu</span>
+          </button>
+          <div id="sheet-summary">
+            <span id="sheet-clock">06:00</span>
+            <span id="sheet-period">Morning commute</span>
+            <span id="sheet-weather">☀ Dry</span>
+            <span id="sheet-score-wrap">Score <b id="sheet-score">—</b></span>
+          </div>
+          <div class="seg" role="group" aria-label="Mode">
+            <button type="button" id="mode-sandbox" class="active">Sandbox</button>
+            <button type="button" id="mode-planner">Planner</button>
+          </div>
+        </div>
+
+        <div id="sheet-body">
         <details class="howto">
           <summary>How to play</summary>
           <p>
@@ -45,12 +71,6 @@
             on pavement, a green lawn, and sidewalk that is actually used, inside your 1,500 m² budget.
           </p>
         </details>
-
-        <div class="seg" role="group" aria-label="Mode">
-          <button type="button" id="mode-sandbox" class="active">Sandbox</button>
-          <button type="button" id="mode-planner">Planner</button>
-        </div>
-
         <p class="section-label">Tools</p>
         <div class="tools">
           <button type="button" id="tool-view" class="active" title="Drag to orbit the camera">View</button>
@@ -90,6 +110,7 @@
         </div>
         <div class="progress" id="day-progress" hidden><i id="day-bar"></i></div>
 
+        <div id="sheet-extra">
         <p class="section-label">Weather</p>
         <div class="seg seg3" role="group" aria-label="Weather">
           <button type="button" data-weather="clear" class="active">Clear</button>
@@ -169,7 +190,21 @@
           <div>Paved <b id="stat-paved">0</b></div>
           <div>FPS <b id="stat-fps">0</b></div>
         </div>
+        </div>
+        </div>
       </aside>
+      <div id="play-gate" hidden>
+        <div class="gate-card">
+          <h2>Desire Paths</h2>
+          <p>The park is best in landscape, filling the screen.</p>
+          <button type="button" id="play-fs" class="primary">Tap to play full screen</button>
+          <button type="button" id="play-skip" class="gate-skip">Continue without</button>
+        </div>
+      </div>
+      <div id="rotate-hint" hidden>
+        <p>Rotate your phone for the best view</p>
+        <button type="button" id="rotate-dismiss" aria-label="Dismiss">×</button>
+      </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

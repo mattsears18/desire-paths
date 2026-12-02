@@ -457,11 +457,16 @@ export class Renderer3D {
   // ------------------------------------------------------------------ camera
 
   setLeftOrbit(on: boolean): void {
-    // -1 disables the left button so OrbitControls will not steal Pave/Building/Tree/Hedge clicks.
+    // -1 disables the left button / one-finger touch so edit tools can paint.
+    // Two-finger gestures still zoom and (in edit mode) orbit.
     this.controls.mouseButtons = {
       LEFT: on ? THREE.MOUSE.ROTATE : (-1 as THREE.MOUSE),
       MIDDLE: THREE.MOUSE.PAN,
       RIGHT: on ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE,
+    };
+    this.controls.touches = {
+      ONE: on ? THREE.TOUCH.ROTATE : (-1 as THREE.TOUCH),
+      TWO: on ? THREE.TOUCH.DOLLY_PAN : THREE.TOUCH.DOLLY_ROTATE,
     };
   }
 

@@ -5,6 +5,7 @@ import { Renderer, type Hover, type Tool } from "./render";
 import { Renderer3D } from "./render3d";
 import { Sim, type DaySummary, type Mode } from "./sim";
 import { bresenham } from "./world";
+import { initMobile } from "./mobile";
 
 const $ = <T extends HTMLElement>(sel: string): T => {
   const e = document.querySelector<T>(sel);
@@ -90,6 +91,10 @@ const el = {
   hudClock: $("#hud-clock"),
   hudPeriod: $("#hud-period"),
   hudWeather: $("#hud-weather"),
+  sheetClock: $("#sheet-clock"),
+  sheetPeriod: $("#sheet-period"),
+  sheetWeather: $("#sheet-weather"),
+  sheetScore: $("#sheet-score"),
 };
 
 // ---- controls
@@ -218,7 +223,9 @@ function strokeTo(x: number, y: number): void {
 // In 3D, the right button orbits; a right-click that doesn't drag removes / erases.
 let rightDown: { x: number; y: number } | null = null;
 
+let touchPaint = 0; // how many touches are currently down on the canvas
 canvas.addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "touch") touchPaint++;
   if (sim.dayActive) return;
   const t: Tool = e.shiftKey ? "hedge" : tool;
   const cell = renderer.cellAtEvent(e);
@@ -240,9 +247,18 @@ canvas.addEventListener("pointerdown", (e) => {
     return;
   }
   if (e.button !== 0 || t === "view") return;
-  // Don't let OrbitControls swallow the left click while an edit tool is active.
-  e.preventDefault();
-  e.stopPropagation();
+  // A second finger is for orbit/zoom, not painting.
+  if (e.pointerType === "touch" && (touchPaint > 1 || !e.isPrimary)) {
+    painting = null;
+    lastCell = null;
+    return;
+  }
+  // Don't let OrbitControls swallow a mouse click while an edit tool is active.
+  // Touch is left alone so a two-finger gesture can still reach the camera.
+  if (e.pointerType !== "touch") {
+    e.preventDefault();
+    e.stopPropagation();
+  }
   if (!cell) return;
   if (t === "pave") {
     painting = e.altKey || e.ctrlKey ? "erase" : "pave";
@@ -259,12 +275,14 @@ canvas.addEventListener("pointerdown", (e) => {
 }, { capture: true });
 
 canvas.addEventListener("pointermove", (e) => {
+  if (e.pointerType === "touch" && (touchPaint > 1 || !e.isPrimary)) return;
   const cell = renderer.cellAtEvent(e);
   const t: Tool = e.shiftKey ? "hedge" : tool;
   hover = cell && t !== "view" ? { x: cell.x, y: cell.y, tool: t, kind: placeKind, brush: brushRadius() } : null;
   if (painting && cell && !sim.dayActive) strokeTo(cell.x, cell.y);
 });
 const endStroke = (e: PointerEvent): void => {
+  if (e.pointerType === "touch") touchPaint = Math.max(0, touchPaint - 1);
   if (rightDown && e.button === 2) {
     const moved = Math.hypot(e.clientX - rightDown.x, e.clientY - rightDown.y);
     rightDown = null;
@@ -281,6 +299,7 @@ canvas.addEventListener("pointerup", endStroke);
 canvas.addEventListener("pointercancel", endStroke);
 canvas.addEventListener("pointerleave", () => { hover = null; });
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+canvas.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
 
 // ---- score + day
 
@@ -309,6 +328,7 @@ function updateScore(): void {
   el.barBudget.style.width = pct(Math.min(1, s.usedM2 / s.budgetM2));
   el.barBudget.classList.toggle("over", performance.now() < overBudgetFlash || s.usedM2 >= s.budgetM2);
   el.scOverall.textContent = s.overall < 0 ? "—" : String(s.overall);
+  el.sheetScore.textContent = s.overall < 0 ? "—" : String(s.overall);
   const best = bestScore();
   el.scBest.textContent = best > 0 ? `best day: ${best}` : "";
 }
@@ -384,6 +404,7 @@ function resize(): void {
   renderer.resize(stage);
 }
 window.addEventListener("resize", resize);
+const mobile = initMobile(resize);
 resize();
 syncParamsToControls();
 setTool(tool);
@@ -400,7 +421,11 @@ function updateHud(): void {
   el.hudClock.textContent = formatClock(h);
   el.hudPeriod.textContent = sim.periodName;
   const night = h < 5.5 || h >= 20.5;
-  el.hudWeather.textContent = sim.raining ? "☂ Rain" : night ? "☾ Dry" : "☀ Dry";
+  const weather = sim.raining ? "☂ Rain" : night ? "☾ Dry" : "☀ Dry";
+  el.hudWeather.textContent = weather;
+  el.sheetClock.textContent = formatClock(h);
+  el.sheetPeriod.textContent = sim.periodName;
+  el.sheetWeather.textContent = weather;
 }
 
 function frame(now: number): void {
@@ -461,4 +486,4 @@ function clampInt(raw: string, lo: number, hi: number): number {
 }
 
 // Test hook so headless runs can drive the sim without clicking: window.__dp
-(window as unknown as { __dp: unknown }).__dp = { sim, renderer, setMode, setTool, setWeather, brushRadius, strokeAt: (x: number, y: number, erase = false) => { painting = erase ? "erase" : "pave"; lastCell = null; strokeTo(x, y); painting = null; lastCell = null; } };
+(window as unknown as { __dp: unknown }).__dp = { sim, renderer, setMode, setTool, setWeather, brushRadius, strokeAt: (x: number, y: number, erase = false) => { painting = erase ? "erase" : "pave"; lastCell = null; strokeTo(x, y); painting = null; lastCell = null; }, mobile };
