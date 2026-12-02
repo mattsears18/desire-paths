@@ -2,16 +2,17 @@
 
 **Play it: https://mattsears18.github.io/desire-paths/**
 
-A browser game about how informal trails form. People walk between buildings and park gates on a realistic daily schedule, cut corners across the lawn, and wear it into trails. Worn ground attracts more walkers, so shortcuts snowball. In **Planner** mode you try to get ahead of them: draw sidewalks where people will want to walk, keep the lawn green, and stay inside a budget.
+A 3D browser game about how informal trails form. People walk between buildings and park gates on a realistic daily schedule, cut corners across the lawn, and wear it into trails. Worn ground attracts more walkers, so shortcuts snowball. In **Planner** mode you try to get ahead of them: draw sidewalks where people will want to walk, keep the lawn green, and stay inside a budget.
 
-This is a from-scratch TypeScript app (Vite, no framework). [DesirePathSim](https://github.com/mattsears18/DesirePathSim) was a reference for the idea only; no code was copied.
+This is a from-scratch TypeScript app (Vite + Three.js, no UI framework). [DesirePathSim](https://github.com/mattsears18/DesirePathSim) was a reference for the idea only; no code was copied.
 
 ## How to play
 
 - The world is a **160 × 100 m** park (0.5 m cells, 320 × 200 grid) with a pond, 19–25 trees whose canopies shade the grass, hedges, buildings (**H**ome, **O**ffice, **C**afé, **T**ransit stop, **S**chool) and gates on the park edge. A clock in the corner shows the time of day and weather.
+- **Camera**: pick **View** and drag to orbit; the wheel zooms and right-drag pans. **Reset view** and **Top view** sit in the top-right corner. With an edit tool selected, right-drag orbits, middle-drag pans, and a right-click (without dragging) removes or erases.
 - **Sandbox**: watch trails form. Pick **Rain** to turn worn ground to mud. Traffic can pave heavily worn dirt on its own.
-- **Planner**: auto-paving is off (re-enable under *Tuning*). Pick **Pave**, choose a **2 m or 3 m** sidewalk width, and drag. Budget is **1,500 m²**. Right-click-drag erases sidewalk and refunds it.
-- **Building** (pick a type), **Tree** and **Hedge** change the layout; right-click removes things. Walkers re-plan when you do.
+- **Planner**: auto-paving is off (re-enable under *Tuning*). Pick **Pave**, choose a **2 m or 3 m** sidewalk width, and drag. Budget is **1,500 m²**. Right-click (or Alt/Ctrl-drag) erases sidewalk and refunds it.
+- **Building** (pick a type), **Tree** and **Hedge** change the layout; right-click removes things. Edits work anywhere on the 3D ground (the cursor is raycast onto the terrain). Walkers re-plan when you do.
 - **Run 1 day** fast-forwards a full 24 h (12,000 ticks) and shows a summary. The score (about 15 for doing nothing, 40–55 for a sensible but partial network, 80+ for paving the real desire lines) rewards:
   - **Trips on pavement** (65%): share of recent walking distance on paved ground, with the target set so that a good network scores well
   - **Sidewalk in use** (20%): how much of what you built people actually walk on
@@ -52,7 +53,17 @@ Pushes to `main` deploy `site/` to GitHub Pages via `.github/workflows/pages.yml
 
 **Wear, trees and weather.** Each step deposits wear and presence into a 3×3 kernel, so trails widen with traffic; a single walker leaves a narrow single-file line, many walkers a wide band. Terrain moves grass → trampled → dirt → (optionally) paved with hysteresis, and per-cell `hardy` noise frays the edges. Grass under tree canopy recovers more slowly and wears more easily. Rain raises mud on trampled and dirt cells and people detour around it, which is why trails split and widen when it's wet. Dry weather lets mud dry and grass recover slowly. *Auto* weather uses a seeded schedule of showers.
 
-**Loop and rendering.** Fixed 30 Hz simulation independent of frame rate; the speed slider changes ticks per second. A\* runs on the main thread with a per-tick call budget (4 plans/tick), measuring about 0.7–1.5 ms/tick, so no Web Worker was needed. At 300 walkers the page held 60 fps at 1×, 4× and 8× speed in headless Chromium. Rendering is Canvas 2D: one pixel per cell from continuous wear/mud, bilinear upscaling with grain, cached layers for buildings, trees and canopy, a light tint for time of day, and a rain overlay.
+**Loop.** Fixed 30 Hz simulation independent of frame rate; the speed slider changes ticks per second. Each frame gives the sim at most ~12 ms, so a slow machine runs the clock a little slower instead of dropping frames. A\* runs on the main thread with a per-tick call budget (4 plans/tick), so no Web Worker was needed. *Run 1 day* fast-forwards in ~30 ms chunks and only redraws every third frame.
+
+**3D rendering (Three.js).** The simulation is unchanged; `src/render3d.ts` just draws it.
+
+- **Ground**: one mesh with a vertex per cell corner (320 × 200). Its colour is a 320 × 200 `DataTexture` repainted from the wear/mud/pavement grid (only when the sim has advanced, at most every other frame), with a tiling noise texture mixed in for grass grain. Gentle rolling relief (about 1 m) comes from a seeded height field, flattened at the fence; the pond is a dip under a translucent water plane.
+- **Buildings**: built from boxes sized by type: 2-storey **homes** with gable roofs, a 15 m **office** block with a roof plant, a single-storey **café** with a red awning, an open **transit** shelter with a glass back, and a **school** with a parapet and clock tower. Each door is a panel on the wall it opens from, and window textures light up at night.
+- **Trees, hedges, fence, streetlights**: instanced meshes (low-poly trunk plus a few canopy blobs per tree; one box per hedge cell). Streetlights sit by every door and gate and glow at night with a soft light pool on the ground.
+- **People**: two instanced meshes (capsule body coloured by personality, plus head), about 1.7 m tall. They follow the terrain with a walking bob and sway driven by the distance actually walked.
+- **Light**: the sun's position and colour follow the sim clock (sunrise 06:00, warm low light around 19:00, sunset 20:15). There's a dim blue moon, hemisphere sky light, sky and fog colour, PCF shadows (2048² map), and ACES tone mapping.
+- **Weather**: rain is about 7,000 animated streaks. Wet ground darkens and turns glossier, the sky greys, and mud shows on worn ground.
+- **Performance**: pixel ratio is capped at 1.5 and drops to 1 if frames run slow; about 160 draw calls. If WebGL isn't available, the original 2D canvas renderer (`src/render.ts`) is used instead.
 
 ## Layout
 
@@ -66,12 +77,18 @@ src/pathfind.ts   A* and string-pulling
 src/agents.ts     walkers: trips, steering, separation, groups
 src/stats.ts      rolling trip stats for the score
 src/sim.ts        fixed-step loop, wear/mud model, weather, scoring, day runner
-src/render.ts     Canvas 2D
+src/render3d.ts   Three.js scene: terrain, buildings, instancing, lighting, rain, raycast picking
+src/render.ts     Canvas 2D fallback renderer
+src/groundColor.ts ground colours from wear/mud/pavement (shared by both renderers)
 src/main.ts       UI and frame loop
 scripts/          headless sim and planner-check runners
 ```
 
 ## Known limits
+
+- Performance was measured only in headless Chromium with SwiftShader (software WebGL, no GPU) on a shared 8-core box. There, 300 walkers at 1× ran at about 30–49 fps and the scene's CPU work was about 1 ms per frame. On a real laptop GPU this scene should be comfortably faster, but a true laptop fps number hasn't been measured. In software rendering, 4×–8× drops to 10–30 fps (the clock slows rather than stutters).
+- Ground detail is one texel per 0.5 m cell plus a noise texture, so it gets soft very close up.
+- Buildings are simple boxes without interiors; people pop in and out at doors.
 
 - Seasons are not modelled; weather is clear, rain, or an auto schedule.
 - Hedges and the pond are impassable rather than "costly to cross".
