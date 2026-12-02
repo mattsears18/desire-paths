@@ -10,7 +10,7 @@ const STEP = [1, 1, 1, 1, Math.SQRT2, Math.SQRT2, Math.SQRT2, Math.SQRT2];
 const DISCOUNT_FLOOR = 0.3;
 const LOOKAHEAD = 200; // max path cells considered per smoothing step
 const MAX_SMOOTH = 4096;
-const CLEARANCE = 0.45; // a walker is ~1 cell wide
+const CLEARANCE = 0.48; // walker radius in cells (~0.24 m); under 0.5 so the cell beside a hedge stays walkable
 const HEURISTIC = 0.62; // per-cell lower-ish bound; slightly optimistic is fine, paths get smoothed anyway
 
 export interface Profile {
@@ -203,31 +203,61 @@ export class Pathfinder {
   }
 
   /** Is the straight line between two cell centres walkable with clearance and within the cost limit? */
-  private lineOk(world: World, a: number, b: number, limit: number): boolean {
-    const ax = (a % COLS) + 0.5;
-    const ay = ((a / COLS) | 0) + 0.5;
-    const bx = (b % COLS) + 0.5;
-    const by = ((b / COLS) | 0) + 0.5;
+  lineOk(world: World, a: number, b: number, limit: number): boolean {
+    return this.segmentClear(world, (a % COLS) + 0.5, ((a / COLS) | 0) + 0.5, (b % COLS) + 0.5, ((b / COLS) | 0) + 0.5, limit);
+  }
+
+  /**
+   * Walk a segment in 0.25-cell steps and reject it if any sample's clearance disc
+   * (radius CLEARANCE) overlaps an impassable cell, or if the accumulated cost exceeds `limit`.
+   * Pass Infinity as the limit to skip the cost check (used by steering).
+   */
+  segmentClear(world: World, ax: number, ay: number, bx: number, by: number, limit: number, radius = CLEARANCE): boolean {
     const dx = bx - ax;
     const dy = by - ay;
     const len = Math.hypot(dx, dy);
-    const steps = Math.max(1, Math.ceil(len / 0.5));
-    const nx = (-dy / len) * CLEARANCE;
-    const ny = (dx / len) * CLEARANCE;
-    const terrain = world.terrain;
+    if (len < 1e-6) return this.clearAt(world, ax, ay, radius);
+    const steps = Math.max(1, Math.ceil(len / 0.25));
     const seg = len / steps;
     let cost = 0;
     for (let s = 1; s <= steps; s++) {
       const t = s / steps;
       const px = ax + dx * t;
       const py = ay + dy * t;
-      const ci = (py | 0) * COLS + (px | 0);
-      if (!WALKABLE[terrain[ci]!]) return false;
-      if (!WALKABLE[terrain[((py + ny) | 0) * COLS + ((px + nx) | 0)]!]) return false;
-      if (!WALKABLE[terrain[((py - ny) | 0) * COLS + ((px - nx) | 0)]!]) return false;
-      cost += this.cost(world, ci) * seg;
-      if (cost > limit) return false;
+      if (!this.clearAt(world, px, py, radius)) return false;
+      if (limit < Infinity) {
+        const ci = (py | 0) * COLS + (px | 0);
+        if (ci < 0 || ci >= CELL_COUNT) return false;
+        cost += this.cost(world, ci) * seg;
+        if (cost > limit) return false;
+      }
+    }
+    return true;
+  }
+
+  /** Is a disc of radius CLEARANCE around (x, y) free of impassable cells? */
+  clearAt(world: World, x: number, y: number, radius = CLEARANCE): boolean {
+    const terrain = world.terrain;
+    const r = radius;
+    const x0 = Math.floor(x - r);
+    const y0 = Math.floor(y - r);
+    const x1 = Math.floor(x + r);
+    const y1 = Math.floor(y + r);
+    for (let cy = y0; cy <= y1; cy++) {
+      if (cy < 0 || cy >= ROWS) return false;
+      const row = cy * COLS;
+      for (let cx = x0; cx <= x1; cx++) {
+        if (cx < 0 || cx >= COLS) return false;
+        if (WALKABLE[terrain[row + cx]!]) continue;
+        // closest point of the cell square [cx,cx+1]×[cy,cy+1] to (x,y)
+        const qx = x < cx ? cx : x > cx + 1 ? cx + 1 : x;
+        const qy = y < cy ? cy : y > cy + 1 ? cy + 1 : y;
+        if ((qx - x) * (qx - x) + (qy - y) * (qy - y) < r * r) return false;
+      }
     }
     return true;
   }
 }
+
+export { CLEARANCE };
+

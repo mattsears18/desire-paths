@@ -11,7 +11,7 @@ import {
   isPavement,
   type Params,
 } from "./config";
-import type { Pathfinder } from "./pathfind";
+import { CLEARANCE, type Pathfinder } from "./pathfind";
 import type { TripStats } from "./stats";
 import type { World } from "./world";
 
@@ -74,6 +74,11 @@ export class Agents {
   readonly hasFollower = new Uint8Array(MAX_WALKERS);
   readonly gOff = new Float32Array(MAX_WALKERS);
   private readonly lastCell = new Int32Array(MAX_WALKERS).fill(-1);
+  /** Net distance moved over the current stuck window. */
+  private readonly stuckProg = new Float32Array(MAX_WALKERS);
+  /** Ticks spent in the current stuck window. */
+  private readonly stuckTicks = new Uint8Array(MAX_WALKERS);
+
   private readonly head = new Int16Array(GW * GH).fill(-1);
   private readonly next = new Int16Array(MAX_WALKERS);
 
@@ -102,6 +107,8 @@ export class Agents {
     this.phase.fill(0);
     this.pavedDist.fill(0);
     this.totalDist.fill(0);
+    this.stuckProg.fill(0);
+    this.stuckTicks.fill(0);
   }
 
   visible(i: number): boolean {
@@ -135,14 +142,16 @@ export class Agents {
       }
       this.inside[i] = 0;
 
-      const cx = Math.floor(this.x[i]!);
-      const cy = Math.floor(this.y[i]!);
-      if (cx < 0 || cy < 0 || cx >= COLS || cy >= ROWS || !WALKABLE[terrain[cy * COLS + cx]!]) {
-        this.respawn(i, world, rng, env); // a building or hedge landed on top of them
+      if (!this.open(terrain, this.x[i]!, this.y[i]!)) {
+        // A building or hedge landed on them, or they somehow stepped inside one.
+        if (!this.unstick(i, world, terrain)) this.respawn(i, world, rng, env);
+        else this.wpN[i] = 0; // replan from the free cell
         continue;
       }
 
       if (this.wpN[i] === 0) {
+        this.stuckTicks[i] = 0;
+        this.stuckProg[i] = 0;
         if (budget <= 0) continue;
         budget--;
         if (!this.planLeg(i, world, pf, params, rng, stats, env)) this.dwell[i] = 12 + Math.floor(rng() * 20);
@@ -165,7 +174,7 @@ export class Agents {
       }
 
       // People on a paved walkway stay on it; on grass they meander.
-      const underfoot = terrain[cy * COLS + cx]!;
+      const underfoot = terrain[Math.floor(this.y[i]!) * COLS + Math.floor(this.x[i]!)]!;
       const calm = underfoot === T.SIDEWALK || underfoot === T.PAVED ? 0.35 : 1;
       this.wobble[i] = this.wobble[i]! * (1 - WOBBLE_DECAY) + gauss(rng) * pr.noise * calm;
 
@@ -182,7 +191,8 @@ export class Agents {
       this.heading[i] = this.heading[i]! + turn;
 
       const slow = last && dist < 3 ? 0.5 + dist * 0.17 : 1;
-      this.advance(i, this.speed[i]! * slow * env.speedMul, world, params, wearCap, terrain, dx, dy);
+      const moved = this.advance(i, this.speed[i]! * slow * env.speedMul, world, params, wearCap, terrain, dx, dy);
+      this.noteProgress(i, moved, world, pf, params, rng, stats, env);
     }
   }
 
@@ -197,16 +207,38 @@ export class Agents {
     goalDx: number,
     goalDy: number,
   ): number {
-    let nx = this.x[i]! + Math.cos(this.heading[i]!) * step;
-    let ny = this.y[i]! + Math.sin(this.heading[i]!) * step;
+    const hx = Math.cos(this.heading[i]!);
+    const hy = Math.sin(this.heading[i]!);
+    let nx = this.x[i]! + hx * step;
+    let ny = this.y[i]! + hy * step;
     if (!this.open(terrain, nx, ny)) {
-      if (this.open(terrain, nx, this.y[i]!)) ny = this.y[i]!;
-      else if (this.open(terrain, this.x[i]!, ny)) nx = this.x[i]!;
-      else {
-        nx = this.x[i]!;
+      // Slide along the wall: try the two axis-aligned components, then a small sidestep.
+      if (this.open(terrain, this.x[i]! + hx * step, this.y[i]!)) {
         ny = this.y[i]!;
-        this.heading[i] = Math.atan2(goalDy, goalDx);
-        this.wobble[i] = 0;
+      } else if (this.open(terrain, this.x[i]!, this.y[i]! + hy * step)) {
+        nx = this.x[i]!;
+      } else {
+        // Corner: try sliding slightly left or right of the blocked heading.
+        const px = -hy;
+        const py = hx;
+        let slid = false;
+        for (const s of [0.6, -0.6, 1.0, -1.0]) {
+          const sx = this.x[i]! + px * s * step + hx * step * 0.2;
+          const sy = this.y[i]! + py * s * step + hy * step * 0.2;
+          if (this.open(terrain, sx, sy)) {
+            nx = sx;
+            ny = sy;
+            this.heading[i] = Math.atan2(sy - this.y[i]!, sx - this.x[i]!);
+            slid = true;
+            break;
+          }
+        }
+        if (!slid) {
+          nx = this.x[i]!;
+          ny = this.y[i]!;
+          this.heading[i] = Math.atan2(goalDy, goalDx);
+          this.wobble[i] = 0;
+        }
       }
     }
     const moved = Math.hypot(nx - this.x[i]!, ny - this.y[i]!);
@@ -281,6 +313,7 @@ export class Agents {
       if (!this.open(terrain, tx, ty)) {
         this.x[i] = this.x[L]!;
         this.y[i] = this.y[L]!;
+        if (!this.open(terrain, this.x[i]!, this.y[i]!)) this.unstick(i, world, terrain);
       }
       this.lastCell[i] = -1;
     }
@@ -303,9 +336,87 @@ export class Agents {
     this.totalDist[i] = 0;
   }
 
+  /**
+   * A walker of radius CLEARANCE can stand at (x, y): the disc does not overlap any
+   * impassable cell (hedge, water, building, tree trunk, fence). Matches the 3D hedge
+   * boxes, which sit on the same cells.
+   */
   private open(terrain: Uint8Array, x: number, y: number): boolean {
-    if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return false;
-    return WALKABLE[terrain[Math.floor(y) * COLS + Math.floor(x)]!] === 1;
+    if (x < CLEARANCE || y < CLEARANCE || x >= COLS - CLEARANCE || y >= ROWS - CLEARANCE) return false;
+    const r = CLEARANCE;
+    const x0 = Math.floor(x - r);
+    const y0 = Math.floor(y - r);
+    const x1 = Math.floor(x + r);
+    const y1 = Math.floor(y + r);
+    for (let cy = y0; cy <= y1; cy++) {
+      if (cy < 0 || cy >= ROWS) return false;
+      const row = cy * COLS;
+      for (let cx = x0; cx <= x1; cx++) {
+        if (cx < 0 || cx >= COLS) return false;
+        if (WALKABLE[terrain[row + cx]!]) continue;
+        const qx = x < cx ? cx : x > cx + 1 ? cx + 1 : x;
+        const qy = y < cy ? cy : y > cy + 1 ? cy + 1 : y;
+        if ((qx - x) * (qx - x) + (qy - y) * (qy - y) < r * r) return false;
+      }
+    }
+    return true;
+  }
+
+  private noteProgress(
+    i: number,
+    moved: number,
+    world: World,
+    _pf: Pathfinder,
+    _params: Params,
+    _rng: () => number,
+    _stats: TripStats,
+    _env: Env,
+  ): void {
+    this.stuckProg[i] = this.stuckProg[i]! + moved;
+    const ticks = (this.stuckTicks[i]! + 1) & 0xff;
+    this.stuckTicks[i] = ticks;
+    if (ticks < 40) return; // ~4 s of walking
+    const prog = this.stuckProg[i]!;
+    this.stuckProg[i] = 0;
+    this.stuckTicks[i] = 0;
+    if (prog >= 0.7) return;
+    // Little net progress: drop the current route and try to step off the wall.
+    this.wpN[i] = 0;
+    this.unstick(i, world, world.terrain);
+  }
+
+  /** Push a trapped walker to the nearest free cell (clearance disc fits). */
+  private unstick(i: number, _world: World, terrain: Uint8Array): boolean {
+    const x0 = this.x[i]!;
+    const y0 = this.y[i]!;
+    if (this.open(terrain, x0, y0)) return true;
+    let bestX = x0;
+    let bestY = y0;
+    let best = Infinity;
+    for (let r = 1; r <= 6; r++) {
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          const x = Math.floor(x0) + 0.5 + dx;
+          const y = Math.floor(y0) + 0.5 + dy;
+          if (!this.open(terrain, x, y)) continue;
+          const d = dx * dx + dy * dy;
+          if (d < best) {
+            best = d;
+            bestX = x;
+            bestY = y;
+          }
+        }
+      }
+      if (best < Infinity) break;
+    }
+    if (best === Infinity) return false;
+    this.x[i] = bestX;
+    this.y[i] = bestY;
+    this.heading[i] = Math.atan2(bestY - y0, bestX - x0);
+    this.wobble[i] = 0;
+    this.lastCell[i] = -1;
+    return true;
   }
 
   private spawn(i: number, world: World, rng: () => number): void {
@@ -463,10 +574,20 @@ export class Agents {
 
     const off = i * MAX_WP * 2;
     const n = pf.smooth(world, path, pr.tol, this.wps, off, MAX_WP);
-    // jitter intermediate waypoints so everyone doesn't thread the same point
+    // jitter intermediate waypoints so everyone doesn't thread the same point,
+    // but never into (or through) a hedge
     for (let k = 1; k < n - 1; k++) {
-      this.wps[off + k * 2] = this.wps[off + k * 2]! + (rng() - 0.5) * 0.9;
-      this.wps[off + k * 2 + 1] = this.wps[off + k * 2 + 1]! + (rng() - 0.5) * 0.9;
+      const ox = this.wps[off + k * 2]!;
+      const oy = this.wps[off + k * 2 + 1]!;
+      for (let t = 0; t < 6; t++) {
+        const jx = ox + (rng() - 0.5) * 0.9;
+        const jy = oy + (rng() - 0.5) * 0.9;
+        if (pf.clearAt(world, jx, jy)) {
+          this.wps[off + k * 2] = jx;
+          this.wps[off + k * 2 + 1] = jy;
+          break;
+        }
+      }
     }
     this.wpN[i] = n;
     this.wpI[i] = 1;
