@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#161714" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -196,11 +196,33 @@
       <div id="play-gate" hidden>
         <div class="gate-card">
           <h2>Desire Paths</h2>
-          <p>The park is best in landscape, filling the screen.</p>
+          <div class="share-illo" hidden aria-hidden="true">
+            <svg viewBox="0 0 52 68" fill="none">
+              <path d="M26 6v34" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
+              <path d="M16 18L26 6l10 12" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M12 28.5H8a4 4 0 0 0-4 4v25a4 4 0 0 0 4 4h36a4 4 0 0 0 4-4v-25a4 4 0 0 0-4-4h-4" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <p id="gate-copy">The park is best in landscape, filling the screen.</p>
           <button type="button" id="play-fs" class="primary">Tap to play full screen</button>
           <button type="button" id="play-skip" class="gate-skip">Continue without</button>
         </div>
       </div>
+      <div id="fs-help" hidden>
+        <div class="fs-help-card" role="dialog" aria-modal="true" aria-labelledby="fs-help-title">
+          <div class="share-illo" aria-hidden="true">
+            <svg viewBox="0 0 52 68" fill="none">
+              <path d="M26 6v34" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
+              <path d="M16 18L26 6l10 12" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M12 28.5H8a4 4 0 0 0-4 4v25a4 4 0 0 0 4 4h36a4 4 0 0 0 4-4v-25a4 4 0 0 0-4-4h-4" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <h2 id="fs-help-title">Full screen</h2>
+          <p id="fs-help-copy"></p>
+          <button type="button" id="fs-help-dismiss" class="primary">Got it</button>
+        </div>
+      </div>
+      <button type="button" id="reset-zoom" hidden>Reset zoom</button>
       <div id="rotate-hint" hidden>
         <p>Rotate your phone for the best view</p>
         <button type="button" id="rotate-dismiss" aria-label="Dismiss">×</button>
