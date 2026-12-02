@@ -6,10 +6,13 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5173",
     "build": "tsc --noEmit && vite build --outDir site",
-    "preview": "vite preview --host 0.0.0.0 --port 5173 --outDir site"
+    "preview": "vite preview --host 0.0.0.0 --port 5173 --outDir site",
+    "headless": "esbuild scripts/headless.ts --bundle --platform=node --format=esm --outfile=/tmp/dp-headless.mjs --log-level=warning && node /tmp/dp-headless.mjs",
+    "planner-check": "esbuild scripts/planner.ts --bundle --platform=node --format=esm --outfile=/tmp/dp-planner.mjs --log-level=warning && node /tmp/dp-planner.mjs"
   },
   "devDependencies": {
     "typescript": "^5.9.3",
-    "vite": "^7.2.4"
+    "vite": "^7.2.4",
+    "esbuild": "^0.28.2"
   }
 }
