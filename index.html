@@ -19,6 +19,11 @@
           <span id="hud-period">Morning commute</span>
           <span id="hud-weather">☀ Dry</span>
         </div>
+        <div id="view-ctl">
+          <button type="button" id="view-reset" title="Back to the default orbit view">Reset view</button>
+          <button type="button" id="view-top" title="Look straight down at the whole park">Top view</button>
+        </div>
+        <div id="cam-help">Drag: orbit · Right-drag: pan · Wheel: zoom</div>
         <div id="day-overlay" hidden>
           <div class="day-card">
             <div class="day-title" id="day-title">Day 1</div>
@@ -32,11 +37,12 @@
         <details class="howto" open>
           <summary>How to play</summary>
           <p>
-            A 160 × 100 m park. People come from the gates and buildings, follow the clock (commute, lunch,
+            A 160 × 100 m park in 3D. People come from the gates and buildings, follow the clock (commute, lunch,
             evening), cut corners across the lawn, and wear it into trails. Rain turns worn ground to mud and
-            they detour around it. In <b>Planner</b>, drag the <b>Pave</b> brush to lay 2–3 m wide sidewalks
-            where people will walk, then <b>Run 1 day</b>. Score rewards walking on pavement, a green lawn, and
-            sidewalk that is actually used, inside your 1,500 m² budget.
+            they detour around it. Pick <b>View</b> and drag to orbit (wheel zooms, right-drag pans). In
+            <b>Planner</b>, drag the <b>Pave</b> brush to lay 2–3 m wide sidewalks where people will walk, then
+            <b>Run 1 day</b>. With an edit tool, right-drag orbits and a right-click removes. Score rewards walking
+            on pavement, a green lawn, and sidewalk that is actually used, inside your 1,500 m² budget.
           </p>
         </details>
 
@@ -47,7 +53,8 @@
 
         <p class="section-label">Tools</p>
         <div class="tools">
-          <button type="button" id="tool-building" class="active">Building</button>
+          <button type="button" id="tool-view" class="active" title="Drag to orbit the camera">View</button>
+          <button type="button" id="tool-building">Building</button>
           <button type="button" id="tool-tree">Tree</button>
           <button type="button" id="tool-hedge">Hedge</button>
           <button type="button" id="tool-pave">Pave</button>

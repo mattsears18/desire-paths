@@ -11,8 +11,12 @@
     "planner-check": "esbuild scripts/planner.ts --bundle --platform=node --format=esm --outfile=/tmp/dp-planner.mjs --log-level=warning && node /tmp/dp-planner.mjs"
   },
   "devDependencies": {
+    "@types/three": "^0.187.0",
+    "esbuild": "^0.28.2",
     "typescript": "^5.9.3",
-    "vite": "^7.2.4",
-    "esbuild": "^0.28.2"
+    "vite": "^7.2.4"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
   }
 }

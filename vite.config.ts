@@ -5,6 +5,7 @@ export default defineConfig({
   build: {
     outDir: "site",
     emptyOutDir: true,
+    chunkSizeWarningLimit: 900, // three.js is most of the bundle
   },
   server: {
     host: "0.0.0.0",

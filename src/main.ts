@@ -2,6 +2,7 @@ import { CELLS_PER_M2, DAY_TICKS, KINDS, MAX_WALKERS, PLACEABLE_KINDS, type Weat
 import { formatClock } from "./demand";
 import { hashString, parseSeedFromUrl, randomSeed, setSeedInUrl } from "./rng";
 import { Renderer, type Hover, type Tool } from "./render";
+import { Renderer3D } from "./render3d";
 import { Sim, type DaySummary, type Mode } from "./sim";
 import { bresenham } from "./world";
 
@@ -12,12 +13,22 @@ const $ = <T extends HTMLElement>(sel: string): T => {
 };
 
 const stage = $("#stage");
+const camHelp = $("#cam-help");
 const canvas = $<HTMLCanvasElement>("#view");
 const sim = new Sim(parseSeedFromUrl());
-const renderer = new Renderer(canvas);
+function makeRenderer(): Renderer | Renderer3D {
+  try {
+    return new Renderer3D(canvas);
+  } catch (err) {
+    // No WebGL: fall back to the flat 2D view so the game still works.
+    console.warn("WebGL unavailable, using the 2D view", err);
+    return new Renderer(canvas);
+  }
+}
+const renderer = makeRenderer();
 setSeedInUrl(sim.seed);
 
-let tool: Tool = "building";
+let tool: Tool = "view";
 let placeKind: number = PLACEABLE_KINDS[0]!;
 let braceWidthM = 3; // sidewalk width in metres
 let hover: Hover | null = null;
@@ -38,6 +49,7 @@ const el = {
   modeSandbox: $<HTMLButtonElement>("#mode-sandbox"),
   modePlanner: $<HTMLButtonElement>("#mode-planner"),
   tools: {
+    view: $<HTMLButtonElement>("#tool-view"),
     building: $<HTMLButtonElement>("#tool-building"),
     tree: $<HTMLButtonElement>("#tool-tree"),
     hedge: $<HTMLButtonElement>("#tool-hedge"),
@@ -138,6 +150,9 @@ function setTool(next: Tool): void {
   for (const k of Object.keys(el.tools) as Tool[]) el.tools[k].classList.toggle("active", k === tool);
   el.subBuilding.hidden = tool !== "building";
   el.subPave.hidden = tool !== "pave";
+  if (renderer instanceof Renderer3D) renderer.setLeftOrbit(tool === "view");
+  canvas.classList.toggle("orbit", tool === "view");
+  camHelp.textContent = tool === "view" ? "Drag: orbit · Right-drag: pan · Wheel: zoom" : "Right-drag: orbit · Right-click: remove · Middle-drag: pan · Wheel: zoom";
 }
 for (const k of Object.keys(el.tools) as Tool[]) el.tools[k].addEventListener("click", () => setTool(k));
 
@@ -195,12 +210,19 @@ function strokeTo(x: number, y: number): void {
   lastCell = { x, y };
 }
 
+// In 3D, the right button orbits; a right-click that doesn't drag removes / erases.
+let rightDown: { x: number; y: number } | null = null;
+
 canvas.addEventListener("pointerdown", (e) => {
   if (sim.dayActive) return;
   const cell = renderer.cellAtEvent(e);
-  if (!cell) return;
-  e.preventDefault();
   if (e.button === 2) {
+    if (renderer.orbits) {
+      rightDown = { x: e.clientX, y: e.clientY };
+      return;
+    }
+    if (!cell) return;
+    e.preventDefault();
     if (tool === "pave") {
       painting = "erase";
       lastCell = null;
@@ -211,10 +233,12 @@ canvas.addEventListener("pointerdown", (e) => {
     }
     return;
   }
-  if (e.button !== 0) return;
+  if (e.button !== 0 || !cell) return;
   const t: Tool = e.shiftKey ? "hedge" : tool;
+  if (t === "view") return;
+  e.preventDefault();
   if (t === "pave") {
-    painting = "pave";
+    painting = e.altKey || e.ctrlKey ? "erase" : "pave";
     lastCell = null;
     canvas.setPointerCapture(e.pointerId);
     strokeTo(cell.x, cell.y);
@@ -229,10 +253,23 @@ canvas.addEventListener("pointerdown", (e) => {
 
 canvas.addEventListener("pointermove", (e) => {
   const cell = renderer.cellAtEvent(e);
-  hover = cell ? { x: cell.x, y: cell.y, tool: e.shiftKey ? "hedge" : tool, kind: placeKind, brush: brushRadius() } : null;
+  const t: Tool = e.shiftKey ? "hedge" : tool;
+  hover = cell && t !== "view" ? { x: cell.x, y: cell.y, tool: t, kind: placeKind, brush: brushRadius() } : null;
   if (painting && cell && !sim.dayActive) strokeTo(cell.x, cell.y);
 });
-const endStroke = (): void => { painting = null; lastCell = null; };
+const endStroke = (e: PointerEvent): void => {
+  if (rightDown && e.button === 2) {
+    const moved = Math.hypot(e.clientX - rightDown.x, e.clientY - rightDown.y);
+    rightDown = null;
+    const cell = renderer.cellAtEvent(e);
+    if (moved < 5 && cell && !sim.dayActive && tool !== "view") {
+      if (tool === "pave") sim.world.eraseSidewalk(cell.x, cell.y, brushRadius());
+      else sim.afterEdit(sim.world.removeAt(cell.x, cell.y));
+    }
+  }
+  painting = null;
+  lastCell = null;
+};
 canvas.addEventListener("pointerup", endStroke);
 canvas.addEventListener("pointercancel", endStroke);
 canvas.addEventListener("pointerleave", () => { hover = null; });
@@ -317,18 +354,39 @@ el.dayClose.addEventListener("click", () => { el.dayOverlay.hidden = true; });
 
 // ---- main loop
 
+const viewTop = $<HTMLButtonElement>("#view-top");
+const viewReset = $<HTMLButtonElement>("#view-reset");
+if (renderer instanceof Renderer3D) {
+  const r3 = renderer;
+  viewTop.addEventListener("click", () => {
+    const top = r3.toggleTopDown();
+    viewTop.classList.toggle("active", top);
+    viewTop.textContent = top ? "Orbit view" : "Top view";
+  });
+  viewReset.addEventListener("click", () => {
+    r3.resetView();
+    viewTop.classList.remove("active");
+    viewTop.textContent = "Top view";
+  });
+} else {
+  $("#view-ctl").hidden = true;
+  camHelp.hidden = true;
+}
+
 function resize(): void {
   renderer.resize(stage);
 }
 window.addEventListener("resize", resize);
 resize();
 syncParamsToControls();
+setTool(tool);
 updateScore();
 
 let last = performance.now();
 let fpsFrames = 0;
 let fpsWindow = 0;
 let uiWindow = 0;
+let dayFrame = 0;
 
 function updateHud(): void {
   const h = sim.clockHour;
@@ -343,7 +401,7 @@ function frame(now: number): void {
   last = now;
 
   if (sim.dayActive) {
-    const done = sim.runDayChunk(22);
+    const done = sim.runDayChunk(30);
     el.dayBar.style.width = `${(100 * (1 - sim.dayTicksLeft / DAY_TICKS)).toFixed(0)}%`;
     if (done) {
       setBusy(false);
@@ -353,7 +411,9 @@ function frame(now: number): void {
   } else {
     sim.advance(dt);
   }
-  renderer.draw(sim, sim.dayActive ? null : hover);
+  // While fast-forwarding a day, draw every third frame so the sim gets most of the time.
+  dayFrame = sim.dayActive ? dayFrame + 1 : 0;
+  if (!sim.dayActive || dayFrame % 3 === 0) renderer.draw(sim, sim.dayActive ? null : hover);
 
   fpsFrames++;
   fpsWindow += dt;
@@ -394,4 +454,4 @@ function clampInt(raw: string, lo: number, hi: number): number {
 }
 
 // Test hook so headless runs can drive the sim without clicking: window.__dp
-(window as unknown as { __dp: unknown }).__dp = { sim, setMode, setTool, setWeather };
+(window as unknown as { __dp: unknown }).__dp = { sim, renderer, setMode, setTool, setWeather };

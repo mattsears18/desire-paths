@@ -341,7 +341,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 }
 #hud-clock { font-family: var(--mono); font-size: 1.15rem; color: #f0e6c8; }
 #hud-period, #hud-weather { font-size: 0.78rem; color: var(--muted); }
-.tools { grid-template-columns: repeat(4, 1fr) !important; }
+.tools { grid-template-columns: repeat(5, 1fr) !important; }
 .subtool { display: flex; align-items: center; gap: 0.3rem; margin-top: -0.3rem; }
 .subtool[hidden] { display: none; }
 .subtool button {
@@ -352,3 +352,20 @@ button:disabled { opacity: 0.45; cursor: default; }
 .subname { margin-left: 0.4rem; color: var(--muted); font-size: 0.76rem; }
 .seg3 { grid-template-columns: repeat(3, 1fr) !important; }
 .legend.kinds i.sq { border-radius: 2px; }
+
+/* ---- round 3 (3D) ---- */
+#stage { padding: 0; overflow: hidden; }
+#view { position: absolute; inset: 0; box-shadow: none; background: #9ec3e0; touch-action: none; }
+#view.orbit { cursor: grab; }
+#view.orbit:active { cursor: grabbing; }
+#view-ctl { position: absolute; top: 14px; right: 14px; display: flex; gap: 0.4rem; }
+#view-ctl button {
+  font-family: var(--sans); font-size: 0.78rem; background: rgba(18, 19, 15, 0.78); color: #f0e6c8;
+  border: 1px solid var(--panel-edge); padding: 0.32rem 0.65rem; border-radius: 4px; cursor: pointer;
+}
+#view-ctl button.active { border-color: var(--brass-dim); color: #ffe7a8; }
+#cam-help {
+  position: absolute; left: 18px; bottom: 12px; font-size: 0.72rem; color: #f0e6c8;
+  background: rgba(18, 19, 15, 0.6); padding: 0.2rem 0.55rem; border-radius: 3px; pointer-events: none;
+}
+#hud { z-index: 2; }

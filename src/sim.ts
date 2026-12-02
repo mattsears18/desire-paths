@@ -128,7 +128,9 @@ export class Sim {
     if (this.paused || this.dayActive) return;
     this.acc += realDt * this.params.speed;
     let steps = 0;
-    while (this.acc >= TICK_DT && steps < 24) {
+    // Cap sim work per frame (~12 ms) so a slow machine runs the clock slower instead of dropping frames.
+    const t0 = performance.now();
+    while (this.acc >= TICK_DT && steps < 24 && (steps < 2 || performance.now() - t0 < 12)) {
       this.step();
       this.acc -= TICK_DT;
       steps++;
