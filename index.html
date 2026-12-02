@@ -10,53 +10,57 @@
     <div id="app">
       <header>
         <h1>Desire Paths</h1>
-        <p class="tag">A park wears in where people actually walk.</p>
+        <p class="tag">People cut corners. Paths remember. Can you pave where they'll walk?</p>
       </header>
       <div id="stage">
         <canvas id="view" width="200" height="130" aria-label="Park simulation"></canvas>
+        <div id="day-overlay" hidden>
+          <div class="day-card">
+            <div class="day-title" id="day-title">Day 1</div>
+            <div class="day-score"><span id="day-score">0</span><small>/100</small></div>
+            <dl id="day-list"></dl>
+            <button type="button" id="day-close">Keep playing</button>
+          </div>
+        </div>
       </div>
       <aside id="panel">
-        <p class="section-label">People</p>
-        <label class="ctrl">
-          <span class="name">Walkers</span>
-          <span class="val" id="val-walkers">110</span>
-          <input id="walkers" type="range" min="0" max="300" step="1" value="110" />
-        </label>
-        <label class="ctrl">
-          <span class="name">Speed</span>
-          <span class="val" id="val-speed">1.0×</span>
-          <input id="speed" type="range" min="0.25" max="8" step="0.25" value="1" />
-        </label>
+        <details class="howto" open>
+          <summary>How to play</summary>
+          <p>
+            Walkers travel between building doors and wear the grass down wherever they go. Others follow
+            fresh footprints, so shortcuts snowball into trails. Switch to <b>Planner</b>, draw sidewalks with
+            the <b>Pave</b> brush where trails want to form, then hit <b>Run 1 day</b>. Score is high when
+            people walk on pavement, the lawn stays green, and you spend little of your budget.
+          </p>
+        </details>
 
-        <p class="section-label">Wear</p>
-        <label class="ctrl">
-          <span class="name">Decay</span>
-          <span class="val" id="val-decay">0.010</span>
-          <input id="decay" type="range" min="0" max="0.06" step="0.001" value="0.01" />
-        </label>
-        <label class="ctrl">
-          <span class="name">Dirt threshold</span>
-          <span class="val" id="val-dirt">6.5</span>
-          <input id="dirt" type="range" min="2" max="20" step="0.5" value="6.5" />
-        </label>
-        <label class="ctrl">
-          <span class="name">Pave threshold</span>
-          <span class="val" id="val-pave">20</span>
-          <input id="pave" type="range" min="8" max="50" step="1" value="20" />
-        </label>
-        <label class="check">
-          <input id="paving" type="checkbox" checked />
-          Allow paving
-        </label>
+        <div class="seg" role="group" aria-label="Mode">
+          <button type="button" id="mode-sandbox" class="active">Sandbox</button>
+          <button type="button" id="mode-planner">Planner</button>
+        </div>
 
-        <p class="section-label">Place</p>
+        <p class="section-label">Tools</p>
         <div class="tools">
           <button type="button" id="tool-building" class="active">Building</button>
           <button type="button" id="tool-hedge">Hedge</button>
+          <button type="button" id="tool-pave">Pave</button>
         </div>
         <p class="hint">
-          Click to place. Shift-click always plants a hedge. Right-click removes a building, or brushes away hedge, water, and worn path.
+          Click or drag to use the tool. Shift-click plants a hedge. Right-click removes (drag to erase sidewalk).
         </p>
+
+        <p class="section-label">Score</p>
+        <div class="score" id="score">
+          <div class="meter"><div class="mrow"><span>Trips on pavement</span><b id="sc-pave">—</b></div><div class="bar"><i id="bar-pave"></i></div></div>
+          <div class="meter"><div class="mrow"><span>Lawn health</span><b id="sc-lawn">—</b></div><div class="bar"><i id="bar-lawn"></i></div></div>
+          <div class="meter"><div class="mrow"><span>Sidewalk budget</span><b id="sc-budget">0 / 600 m</b></div><div class="bar"><i id="bar-budget"></i></div></div>
+          <div class="overall"><span>Overall</span><b id="sc-overall">—</b><em id="sc-best"></em></div>
+        </div>
+        <div class="actions">
+          <button type="button" id="run-day" class="primary">Run 1 day</button>
+          <button type="button" id="pause">Pause</button>
+        </div>
+        <div class="progress" id="day-progress" hidden><i id="day-bar"></i></div>
 
         <p class="section-label">World</p>
         <div class="seed-row">
@@ -64,8 +68,50 @@
           <button type="button" id="reset">Reset</button>
           <button type="button" id="new-seed">New seed</button>
         </div>
-        <div class="actions">
-          <button type="button" id="pause">Pause</button>
+
+        <details class="tuning">
+          <summary>Tuning</summary>
+          <label class="ctrl">
+            <span class="name">Walkers</span>
+            <span class="val" id="val-walkers">150</span>
+            <input id="walkers" type="range" min="0" max="300" step="1" value="150" />
+          </label>
+          <label class="ctrl">
+            <span class="name">Speed</span>
+            <span class="val" id="val-speed">2.0×</span>
+            <input id="speed" type="range" min="0.25" max="8" step="0.25" value="2" />
+          </label>
+          <label class="ctrl">
+            <span class="name">Social following</span>
+            <span class="val" id="val-social">0.8</span>
+            <input id="social" type="range" min="0" max="3" step="0.1" value="0.8" />
+          </label>
+          <label class="ctrl">
+            <span class="name">Decay</span>
+            <span class="val" id="val-decay">0.0035</span>
+            <input id="decay" type="range" min="0" max="0.02" step="0.0005" value="0.0035" />
+          </label>
+          <label class="ctrl">
+            <span class="name">Dirt threshold</span>
+            <span class="val" id="val-dirt">6.5</span>
+            <input id="dirt" type="range" min="2" max="20" step="0.5" value="6.5" />
+          </label>
+          <label class="ctrl">
+            <span class="name">Pave threshold</span>
+            <span class="val" id="val-pave">20</span>
+            <input id="pave" type="range" min="8" max="50" step="1" value="20" />
+          </label>
+          <label class="check">
+            <input id="paving" type="checkbox" checked />
+            Auto-paving by traffic
+          </label>
+        </details>
+
+        <div class="legend" aria-label="Walker types">
+          <span><i style="background:#ff9d5c"></i>Hurried</span>
+          <span><i style="background:#f3e3b0"></i>Commuter</span>
+          <span><i style="background:#9fd8ff"></i>Leisurely</span>
+          <span><i style="background:#e58cff"></i>Wanderer</span>
         </div>
 
         <div class="stats" id="stats">
