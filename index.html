@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Desire Paths</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header>
+        <h1>Desire Paths</h1>
+        <p class="tag">A park wears in where people actually walk.</p>
+      </header>
+      <div id="stage">
+        <canvas id="view" width="200" height="130" aria-label="Park simulation"></canvas>
+      </div>
+      <aside id="panel">
+        <p class="section-label">People</p>
+        <label class="ctrl">
+          <span class="name">Walkers</span>
+          <span class="val" id="val-walkers">110</span>
+          <input id="walkers" type="range" min="0" max="300" step="1" value="110" />
+        </label>
+        <label class="ctrl">
+          <span class="name">Speed</span>
+          <span class="val" id="val-speed">1.0×</span>
+          <input id="speed" type="range" min="0.25" max="8" step="0.25" value="1" />
+        </label>
+
+        <p class="section-label">Wear</p>
+        <label class="ctrl">
+          <span class="name">Decay</span>
+          <span class="val" id="val-decay">0.010</span>
+          <input id="decay" type="range" min="0" max="0.06" step="0.001" value="0.01" />
+        </label>
+        <label class="ctrl">
+          <span class="name">Dirt threshold</span>
+          <span class="val" id="val-dirt">6.5</span>
+          <input id="dirt" type="range" min="2" max="20" step="0.5" value="6.5" />
+        </label>
+        <label class="ctrl">
+          <span class="name">Pave threshold</span>
+          <span class="val" id="val-pave">20</span>
+          <input id="pave" type="range" min="8" max="50" step="1" value="20" />
+        </label>
+        <label class="check">
+          <input id="paving" type="checkbox" checked />
+          Allow paving
+        </label>
+
+        <p class="section-label">Place</p>
+        <div class="tools">
+          <button type="button" id="tool-building" class="active">Building</button>
+          <button type="button" id="tool-hedge">Hedge</button>
+        </div>
+        <p class="hint">
+          Click to place. Shift-click always plants a hedge. Right-click removes a building, or brushes away hedge, water, and worn path.
+        </p>
+
+        <p class="section-label">World</p>
+        <div class="seed-row">
+          <input id="seed" type="text" spellcheck="false" aria-label="Seed" />
+          <button type="button" id="reset">Reset</button>
+          <button type="button" id="new-seed">New seed</button>
+        </div>
+        <div class="actions">
+          <button type="button" id="pause">Pause</button>
+        </div>
+
+        <div class="stats" id="stats">
+          <div>Tick <b id="stat-tick">0</b></div>
+          <div>Walkers <b id="stat-walkers">0</b></div>
+          <div>Paved <b id="stat-paved">0%</b></div>
+          <div>FPS <b id="stat-fps">0</b></div>
+        </div>
+      </aside>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

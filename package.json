@@ -1,0 +1,15 @@
+{
+  "name": "desire-paths",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "tsc --noEmit && vite build --outDir site",
+    "preview": "vite preview --host 0.0.0.0 --port 5173 --outDir site"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vite": "^7.2.4"
+  }
+}
