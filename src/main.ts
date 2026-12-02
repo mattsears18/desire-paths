@@ -1,4 +1,5 @@
-import { DAY_TICKS, MAX_WALKERS } from "./config";
+import { CELLS_PER_M2, DAY_TICKS, KINDS, MAX_WALKERS, PLACEABLE_KINDS, type Weather } from "./config";
+import { formatClock } from "./demand";
 import { hashString, parseSeedFromUrl, randomSeed, setSeedInUrl } from "./rng";
 import { Renderer, type Hover, type Tool } from "./render";
 import { Sim, type DaySummary, type Mode } from "./sim";
@@ -17,6 +18,8 @@ const renderer = new Renderer(canvas);
 setSeedInUrl(sim.seed);
 
 let tool: Tool = "building";
+let placeKind: number = PLACEABLE_KINDS[0]!;
+let braceWidthM = 3; // sidewalk width in metres
 let hover: Hover | null = null;
 
 const el = {
@@ -36,9 +39,13 @@ const el = {
   modePlanner: $<HTMLButtonElement>("#mode-planner"),
   tools: {
     building: $<HTMLButtonElement>("#tool-building"),
+    tree: $<HTMLButtonElement>("#tool-tree"),
     hedge: $<HTMLButtonElement>("#tool-hedge"),
     pave: $<HTMLButtonElement>("#tool-pave"),
   } as Record<Tool, HTMLButtonElement>,
+  subBuilding: $("#sub-building"),
+  subPave: $("#sub-pave"),
+  kindName: $("#kind-name"),
   valWalkers: $("#val-walkers"),
   valSpeed: $("#val-speed"),
   valSocial: $("#val-social"),
@@ -51,11 +58,13 @@ const el = {
   statFps: $("#stat-fps"),
   scPave: $("#sc-pave"),
   scLawn: $("#sc-lawn"),
+  scEff: $("#sc-eff"),
   scBudget: $("#sc-budget"),
   scOverall: $("#sc-overall"),
   scBest: $("#sc-best"),
   barPave: $("#bar-pave"),
   barLawn: $("#bar-lawn"),
+  barEff: $("#bar-eff"),
   barBudget: $("#bar-budget"),
   dayProgress: $("#day-progress"),
   dayBar: $("#day-bar"),
@@ -64,6 +73,9 @@ const el = {
   dayScore: $("#day-score"),
   dayList: $("#day-list"),
   dayClose: $("#day-close"),
+  hudClock: $("#hud-clock"),
+  hudPeriod: $("#hud-period"),
+  hudWeather: $("#hud-weather"),
 };
 
 // ---- controls
@@ -113,7 +125,7 @@ function newWorld(seed: number): void {
   setSeedInUrl(sim.seed);
   el.seed.value = String(sim.seed);
   el.dayOverlay.hidden = true;
-  updateScore(true);
+  updateScore();
 }
 el.reset.addEventListener("click", () => newWorld(parseSeedInput(el.seed.value, sim.seed)));
 el.newSeed.addEventListener("click", () => newWorld(randomSeed()));
@@ -124,8 +136,24 @@ el.seed.addEventListener("keydown", (e) => {
 function setTool(next: Tool): void {
   tool = next;
   for (const k of Object.keys(el.tools) as Tool[]) el.tools[k].classList.toggle("active", k === tool);
+  el.subBuilding.hidden = tool !== "building";
+  el.subPave.hidden = tool !== "pave";
 }
 for (const k of Object.keys(el.tools) as Tool[]) el.tools[k].addEventListener("click", () => setTool(k));
+
+for (const b of el.subBuilding.querySelectorAll<HTMLButtonElement>("button[data-kind]")) {
+  b.addEventListener("click", () => {
+    placeKind = Number(b.dataset.kind);
+    el.kindName.textContent = KINDS[placeKind]!.name;
+    for (const o of el.subBuilding.querySelectorAll("button")) o.classList.toggle("active", o === b);
+  });
+}
+for (const b of el.subPave.querySelectorAll<HTMLButtonElement>("button[data-width]")) {
+  b.addEventListener("click", () => {
+    braceWidthM = Number(b.dataset.width);
+    for (const o of el.subPave.querySelectorAll("button")) o.classList.toggle("active", o === b);
+  });
+}
 
 function setMode(mode: Mode): void {
   sim.mode = mode;
@@ -139,22 +167,30 @@ function setMode(mode: Mode): void {
 el.modeSandbox.addEventListener("click", () => setMode("sandbox"));
 el.modePlanner.addEventListener("click", () => setMode("planner"));
 
+function setWeather(w: Weather): void {
+  sim.params.weather = w;
+  for (const b of document.querySelectorAll<HTMLButtonElement>("button[data-weather]")) {
+    b.classList.toggle("active", b.dataset.weather === w);
+  }
+}
+for (const b of document.querySelectorAll<HTMLButtonElement>("button[data-weather]")) {
+  b.addEventListener("click", () => setWeather(b.dataset.weather as Weather));
+}
+
 // ---- canvas editing
 
 let painting: "pave" | "erase" | null = null;
 let lastCell: { x: number; y: number } | null = null;
 let overBudgetFlash = 0;
 
-function paveCell(x: number, y: number): void {
-  const r = sim.world.paintSidewalk(x, y, sim.budget);
-  if (r < 0) overBudgetFlash = performance.now() + 700;
-}
+const brushRadius = (): number => braceWidthM; // 1 m = 2 cells, so radius in cells == width in metres
 
 function strokeTo(x: number, y: number): void {
   const from = lastCell ?? { x, y };
   for (const [cx, cy] of bresenham(from.x, from.y, x, y)) {
-    if (painting === "pave") paveCell(cx, cy);
-    else if (painting === "erase") sim.world.eraseSidewalk(cx, cy);
+    if (painting === "pave") {
+      if (sim.world.paintSidewalk(cx, cy, brushRadius(), sim.budgetCells) < 0) overBudgetFlash = performance.now() + 700;
+    } else if (painting === "erase") sim.world.eraseSidewalk(cx, cy, brushRadius());
   }
   lastCell = { x, y };
 }
@@ -184,14 +220,16 @@ canvas.addEventListener("pointerdown", (e) => {
     strokeTo(cell.x, cell.y);
   } else if (t === "hedge") {
     if (sim.world.placeHedgeAt(cell.x, cell.y)) sim.afterEdit(2);
-  } else if (sim.world.placeBuildingAt(cell.x, cell.y)) {
+  } else if (t === "tree") {
+    if (sim.world.placeTreeAt(cell.x, cell.y)) sim.afterEdit(2);
+  } else if (sim.world.placeBuildingAt(cell.x, cell.y, placeKind)) {
     sim.afterEdit(2);
   }
 });
 
 canvas.addEventListener("pointermove", (e) => {
   const cell = renderer.cellAtEvent(e);
-  hover = cell ? { x: cell.x, y: cell.y, tool: e.shiftKey ? "hedge" : tool } : null;
+  hover = cell ? { x: cell.x, y: cell.y, tool: e.shiftKey ? "hedge" : tool, kind: placeKind, brush: brushRadius() } : null;
   if (painting && cell && !sim.dayActive) strokeTo(cell.x, cell.y);
 });
 const endStroke = (): void => { painting = null; lastCell = null; };
@@ -206,7 +244,7 @@ function pct(v: number): string {
   return `${Math.round(v * 100)}%`;
 }
 
-const bestKey = (): string => `desire-paths-best-${sim.seed}`;
+const bestKey = (): string => `desire-paths-r2-best-${sim.seed}`;
 function bestScore(): number {
   try {
     return Number(localStorage.getItem(bestKey()) ?? 0) || 0;
@@ -215,16 +253,17 @@ function bestScore(): number {
   }
 }
 
-function updateScore(force = false): void {
-  void force;
+function updateScore(): void {
   const s = sim.score();
   el.scPave.textContent = s.pave < 0 ? "—" : pct(s.pave);
   el.barPave.style.width = s.pave < 0 ? "0%" : pct(s.pave);
   el.scLawn.textContent = pct(s.lawn);
   el.barLawn.style.width = pct(s.lawn);
-  el.scBudget.textContent = `${s.used} / ${s.budget} m`;
-  el.barBudget.style.width = pct(Math.min(1, s.used / s.budget));
-  el.barBudget.classList.toggle("over", performance.now() < overBudgetFlash || s.used >= s.budget);
+  el.scEff.textContent = s.usedM2 > 0 ? pct(s.eff) : "—";
+  el.barEff.style.width = pct(s.eff);
+  el.scBudget.textContent = `${Math.round(s.usedM2)} / ${s.budgetM2} m²`;
+  el.barBudget.style.width = pct(Math.min(1, s.usedM2 / s.budgetM2));
+  el.barBudget.classList.toggle("over", performance.now() < overBudgetFlash || s.usedM2 >= s.budgetM2);
   el.scOverall.textContent = s.overall < 0 ? "—" : String(s.overall);
   const best = bestScore();
   el.scBest.textContent = best > 0 ? `best day: ${best}` : "";
@@ -237,7 +276,8 @@ function showSummary(d: DaySummary): void {
     ["Trips completed", String(d.trips)],
     ["Walking on pavement", pct(d.pave)],
     ["Lawn health", `${pct(d.lawnBefore)} → ${pct(d.lawnAfter)}`],
-    ["Sidewalk built", `${d.used} / ${d.budget} m`],
+    ["Sidewalk in use", d.usedM2 > 0 ? pct(d.eff) : "—"],
+    ["Sidewalk built", `${Math.round(d.usedM2)} / ${d.budgetM2} m²`],
   ];
   el.dayList.replaceChildren(
     ...rows.flatMap(([k, v]) => {
@@ -290,6 +330,14 @@ let fpsFrames = 0;
 let fpsWindow = 0;
 let uiWindow = 0;
 
+function updateHud(): void {
+  const h = sim.clockHour;
+  el.hudClock.textContent = formatClock(h);
+  el.hudPeriod.textContent = sim.periodName;
+  const night = h < 5.5 || h >= 20.5;
+  el.hudWeather.textContent = sim.raining ? "☂ Rain" : night ? "☾ Dry" : "☀ Dry";
+}
+
 function frame(now: number): void {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
@@ -313,12 +361,15 @@ function frame(now: number): void {
   if (uiWindow >= 0.25) {
     uiWindow = 0;
     updateScore();
+    updateHud();
     el.statTick.textContent = String(sim.tickCount);
-    el.statWalkers.textContent = String(sim.agents.count);
+    let out = 0;
+    for (let i = 0; i < sim.agents.count; i++) if (sim.agents.visible(i)) out++;
+    el.statWalkers.textContent = `${out}/${sim.agents.count}`;
     let pavedCells = 0;
     const terrain = sim.world.terrain;
     for (let i = 0; i < terrain.length; i++) if (terrain[i] === 2 || terrain[i] === 7) pavedCells++;
-    el.statPaved.textContent = `${((pavedCells / terrain.length) * 100).toFixed(1)}%`;
+    el.statPaved.textContent = `${Math.round(pavedCells / CELLS_PER_M2)} m²`;
   }
   if (fpsWindow >= 0.5) {
     el.statFps.textContent = (fpsFrames / fpsWindow).toFixed(0);
@@ -343,4 +394,4 @@ function clampInt(raw: string, lo: number, hi: number): number {
 }
 
 // Test hook so headless runs can drive the sim without clicking: window.__dp
-(window as unknown as { __dp: unknown }).__dp = { sim, setMode, setTool };
+(window as unknown as { __dp: unknown }).__dp = { sim, setMode, setTool, setWeather };

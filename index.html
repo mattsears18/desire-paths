@@ -13,7 +13,12 @@
         <p class="tag">People cut corners. Paths remember. Can you pave where they'll walk?</p>
       </header>
       <div id="stage">
-        <canvas id="view" width="200" height="130" aria-label="Park simulation"></canvas>
+        <canvas id="view" width="320" height="200" aria-label="Park simulation"></canvas>
+        <div id="hud" aria-live="off">
+          <span id="hud-clock">06:00</span>
+          <span id="hud-period">Morning commute</span>
+          <span id="hud-weather">☀ Dry</span>
+        </div>
         <div id="day-overlay" hidden>
           <div class="day-card">
             <div class="day-title" id="day-title">Day 1</div>
@@ -27,10 +32,11 @@
         <details class="howto" open>
           <summary>How to play</summary>
           <p>
-            Walkers travel between building doors and wear the grass down wherever they go. Others follow
-            fresh footprints, so shortcuts snowball into trails. Switch to <b>Planner</b>, draw sidewalks with
-            the <b>Pave</b> brush where trails want to form, then hit <b>Run 1 day</b>. Score is high when
-            people walk on pavement, the lawn stays green, and you spend little of your budget.
+            A 160 × 100 m park. People come from the gates and buildings, follow the clock (commute, lunch,
+            evening), cut corners across the lawn, and wear it into trails. Rain turns worn ground to mud and
+            they detour around it. In <b>Planner</b>, drag the <b>Pave</b> brush to lay 2–3 m wide sidewalks
+            where people will walk, then <b>Run 1 day</b>. Score rewards walking on pavement, a green lawn, and
+            sidewalk that is actually used, inside your 1,500 m² budget.
           </p>
         </details>
 
@@ -42,8 +48,22 @@
         <p class="section-label">Tools</p>
         <div class="tools">
           <button type="button" id="tool-building" class="active">Building</button>
+          <button type="button" id="tool-tree">Tree</button>
           <button type="button" id="tool-hedge">Hedge</button>
           <button type="button" id="tool-pave">Pave</button>
+        </div>
+        <div class="subtool" id="sub-building">
+          <button type="button" data-kind="0" class="active" title="Home">H</button>
+          <button type="button" data-kind="1" title="Office">O</button>
+          <button type="button" data-kind="2" title="Café">C</button>
+          <button type="button" data-kind="3" title="Transit stop">T</button>
+          <button type="button" data-kind="4" title="School">S</button>
+          <span class="subname" id="kind-name">Home</span>
+        </div>
+        <div class="subtool" id="sub-pave" hidden>
+          <button type="button" data-width="2" title="2 m wide">2 m</button>
+          <button type="button" data-width="3" class="active" title="3 m wide">3 m</button>
+          <span class="subname">sidewalk width</span>
         </div>
         <p class="hint">
           Click or drag to use the tool. Shift-click plants a hedge. Right-click removes (drag to erase sidewalk).
@@ -53,7 +73,8 @@
         <div class="score" id="score">
           <div class="meter"><div class="mrow"><span>Trips on pavement</span><b id="sc-pave">—</b></div><div class="bar"><i id="bar-pave"></i></div></div>
           <div class="meter"><div class="mrow"><span>Lawn health</span><b id="sc-lawn">—</b></div><div class="bar"><i id="bar-lawn"></i></div></div>
-          <div class="meter"><div class="mrow"><span>Sidewalk budget</span><b id="sc-budget">0 / 600 m</b></div><div class="bar"><i id="bar-budget"></i></div></div>
+          <div class="meter"><div class="mrow"><span>Sidewalk in use</span><b id="sc-eff">—</b></div><div class="bar"><i id="bar-eff"></i></div></div>
+          <div class="meter"><div class="mrow"><span>Budget</span><b id="sc-budget">0 / 1500 m²</b></div><div class="bar"><i id="bar-budget"></i></div></div>
           <div class="overall"><span>Overall</span><b id="sc-overall">—</b><em id="sc-best"></em></div>
         </div>
         <div class="actions">
@@ -61,6 +82,13 @@
           <button type="button" id="pause">Pause</button>
         </div>
         <div class="progress" id="day-progress" hidden><i id="day-bar"></i></div>
+
+        <p class="section-label">Weather</p>
+        <div class="seg seg3" role="group" aria-label="Weather">
+          <button type="button" data-weather="clear" class="active">Clear</button>
+          <button type="button" data-weather="rain">Rain</button>
+          <button type="button" data-weather="auto">Auto</button>
+        </div>
 
         <p class="section-label">World</p>
         <div class="seed-row">
@@ -73,33 +101,33 @@
           <summary>Tuning</summary>
           <label class="ctrl">
             <span class="name">Walkers</span>
-            <span class="val" id="val-walkers">150</span>
-            <input id="walkers" type="range" min="0" max="300" step="1" value="150" />
+            <span class="val" id="val-walkers">240</span>
+            <input id="walkers" type="range" min="0" max="300" step="1" value="240" />
           </label>
           <label class="ctrl">
             <span class="name">Speed</span>
-            <span class="val" id="val-speed">2.0×</span>
-            <input id="speed" type="range" min="0.25" max="8" step="0.25" value="2" />
+            <span class="val" id="val-speed">4.0×</span>
+            <input id="speed" type="range" min="0.25" max="8" step="0.25" value="4" />
           </label>
           <label class="ctrl">
             <span class="name">Social following</span>
-            <span class="val" id="val-social">0.8</span>
-            <input id="social" type="range" min="0" max="3" step="0.1" value="0.8" />
+            <span class="val" id="val-social">0.9</span>
+            <input id="social" type="range" min="0" max="3" step="0.1" value="0.9" />
           </label>
           <label class="ctrl">
             <span class="name">Decay</span>
-            <span class="val" id="val-decay">0.0035</span>
-            <input id="decay" type="range" min="0" max="0.02" step="0.0005" value="0.0035" />
+            <span class="val" id="val-decay">0.0018</span>
+            <input id="decay" type="range" min="0" max="0.01" step="0.0002" value="0.0018" />
           </label>
           <label class="ctrl">
             <span class="name">Dirt threshold</span>
-            <span class="val" id="val-dirt">6.5</span>
-            <input id="dirt" type="range" min="2" max="20" step="0.5" value="6.5" />
+            <span class="val" id="val-dirt">6</span>
+            <input id="dirt" type="range" min="2" max="20" step="0.5" value="6" />
           </label>
           <label class="ctrl">
             <span class="name">Pave threshold</span>
-            <span class="val" id="val-pave">20</span>
-            <input id="pave" type="range" min="8" max="50" step="1" value="20" />
+            <span class="val" id="val-pave">22</span>
+            <input id="pave" type="range" min="8" max="60" step="1" value="22" />
           </label>
           <label class="check">
             <input id="paving" type="checkbox" checked />
@@ -113,11 +141,18 @@
           <span><i style="background:#9fd8ff"></i>Leisurely</span>
           <span><i style="background:#e58cff"></i>Wanderer</span>
         </div>
+        <div class="legend kinds" aria-label="Places">
+          <span><i class="sq" style="background:#b26e56"></i>H Home</span>
+          <span><i class="sq" style="background:#687892"></i>O Office</span>
+          <span><i class="sq" style="background:#b0844a"></i>C Café</span>
+          <span><i class="sq" style="background:#568e82"></i>T Transit</span>
+          <span><i class="sq" style="background:#a45c62"></i>S School</span>
+        </div>
 
         <div class="stats" id="stats">
           <div>Tick <b id="stat-tick">0</b></div>
-          <div>Walkers <b id="stat-walkers">0</b></div>
-          <div>Paved <b id="stat-paved">0%</b></div>
+          <div>Out <b id="stat-walkers">0</b></div>
+          <div>Paved <b id="stat-paved">0</b></div>
           <div>FPS <b id="stat-fps">0</b></div>
         </div>
       </aside>

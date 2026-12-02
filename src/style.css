@@ -332,3 +332,23 @@ button:disabled { opacity: 0.45; cursor: default; }
   font-family: var(--sans); font-size: 0.85rem; background: #4a4224; color: #f6ecca;
   border: 1px solid var(--brass-dim); padding: 0.45rem 0.9rem; border-radius: 3px; cursor: pointer;
 }
+
+/* ---- round 2 additions ---- */
+#hud {
+  position: absolute; top: 14px; left: 18px; display: flex; gap: 0.7rem; align-items: baseline;
+  background: rgba(18, 19, 15, 0.72); border: 1px solid var(--panel-edge); border-radius: 4px;
+  padding: 0.3rem 0.7rem; pointer-events: none; backdrop-filter: blur(2px);
+}
+#hud-clock { font-family: var(--mono); font-size: 1.15rem; color: #f0e6c8; }
+#hud-period, #hud-weather { font-size: 0.78rem; color: var(--muted); }
+.tools { grid-template-columns: repeat(4, 1fr) !important; }
+.subtool { display: flex; align-items: center; gap: 0.3rem; margin-top: -0.3rem; }
+.subtool[hidden] { display: none; }
+.subtool button {
+  font-family: var(--mono); font-size: 0.78rem; background: #2c2e24; color: var(--muted);
+  border: 1px solid #454738; padding: 0.25rem 0.5rem; border-radius: 3px; cursor: pointer; min-width: 2rem;
+}
+.subtool button.active { background: #3d3824; color: #f0e6c8; border-color: var(--brass-dim); }
+.subname { margin-left: 0.4rem; color: var(--muted); font-size: 0.76rem; }
+.seg3 { grid-template-columns: repeat(3, 1fr) !important; }
+.legend.kinds i.sq { border-radius: 2px; }
