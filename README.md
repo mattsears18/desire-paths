@@ -9,6 +9,7 @@ This is a from-scratch TypeScript app (Vite + Three.js, no UI framework). [Desir
 ## How to play
 
 - The world is a **160 × 100 m** park (0.5 m cells, 320 × 200 grid) with a pond, 19–25 trees whose canopies shade the grass, hedges, buildings (**H**ome, **O**ffice, **C**afé, **T**ransit stop, **S**chool) and gates on the park edge. A clock in the corner shows the time of day and weather.
+- **People & paths** (always visible in the side panel): walker count, speed, dirt and pave thresholds, and auto-paving. **Tuning** (open by default) has social following, grass recovery, and wear per step. Sidewalk width (2 m or 3 m) sits under the Pave tool.
 - **Camera**: pick **View** and drag to orbit; the wheel zooms and right-drag pans. **Reset view** and **Top view** sit in the top-right corner. With an edit tool selected, right-drag orbits, middle-drag pans, and a right-click (without dragging) removes or erases.
 - **Sandbox**: watch trails form. Pick **Rain** to turn worn ground to mud. Traffic can pave heavily worn dirt on its own.
 - **Planner**: auto-paving is off (re-enable under *Tuning*). Pick **Pave**, choose a **2 m or 3 m** sidewalk width, and drag. Budget is **1,500 m²**. Right-click (or Alt/Ctrl-drag) erases sidewalk and refunds it.
@@ -49,6 +50,8 @@ Pushes to `main` deploy `site/` to GitHub Pages via `.github/workflows/pages.yml
 | Leisurely | slow, sticks to paths, follows footprints, avoids mud |
 | Wanderer | noisy steering, sniff-around detours |
 
+**Collision.** A walker is treated as a disc about 0.24 m in radius (0.48 cells). Path smoothing only accepts a straight shortcut if that disc stays clear of hedges, water, buildings, tree trunks and the fence along the whole segment — not just the centre line — so people no longer cut through hedge corners and get stuck. Steering refuses any step whose disc would overlap an obstacle and instead slides along the wall; if someone still makes almost no progress for about four seconds, they are nudged to the nearest free cell and replan.
+
 **Planning.** Each leg is an 8-directional A\* on the full 0.5 m grid with a binary heap. A cell costs its terrain base × `1 / (1 + wearA·wear + socialA·presence)` × `(1 + mudA·mud)`. Terrain costs are close together, so people only *mildly* prefer pavement and will happily cut across grass. The grid path is then **string-pulled** into any-angle segments with clearance checks and a per-personality cost tolerance, which is what produces straight lines and the classic **30–45° corner cut** where two sidewalks meet.
 
 **Wear, trees and weather.** Each step deposits wear and presence into a 3×3 kernel, so trails widen with traffic; a single walker leaves a narrow single-file line, many walkers a wide band. Terrain moves grass → trampled → dirt → (optionally) paved with hysteresis, and per-cell `hardy` noise frays the edges. Grass under tree canopy recovers more slowly and wears more easily. Rain raises mud on trampled and dirt cells and people detour around it, which is why trails split and widen when it's wet. Dry weather lets mud dry and grass recover slowly. *Auto* weather uses a seeded schedule of showers.
@@ -57,7 +60,7 @@ Pushes to `main` deploy `site/` to GitHub Pages via `.github/workflows/pages.yml
 
 **3D rendering (Three.js).** The simulation is unchanged; `src/render3d.ts` just draws it.
 
-- **Ground**: one mesh with a vertex per cell corner (320 × 200). Its colour is a 320 × 200 `DataTexture` repainted from the wear/mud/pavement grid (only when the sim has advanced, at most every other frame), with a tiling noise texture mixed in for grass grain. Gentle rolling relief (about 1 m) comes from a seeded height field, flattened at the fence; the pond is a dip under a translucent water plane.
+- **Ground**: one mesh with a vertex per cell corner (320 × 200). Its colour is a 320 × 200 `DataTexture` repainted from the wear/mud/pavement grid whenever the sim advances or the player paints or erases sidewalk, with a tiling noise texture mixed in for grass grain. Gentle rolling relief (about 1 m) comes from a seeded height field, flattened at the fence; the pond is a dip under a translucent water plane. Sidewalks are a light stone colour; traffic-paved dirt is a slightly darker packed grey.
 - **Buildings**: built from boxes sized by type: 2-storey **homes** with gable roofs, a 15 m **office** block with a roof plant, a single-storey **café** with a red awning, an open **transit** shelter with a glass back, and a **school** with a parapet and clock tower. Each door is a panel on the wall it opens from, and window textures light up at night.
 - **Trees, hedges, fence, streetlights**: instanced meshes (low-poly trunk plus a few canopy blobs per tree; one box per hedge cell). Streetlights sit by every door and gate and glow at night with a soft light pool on the ground.
 - **People**: two instanced meshes (capsule body coloured by personality, plus head), about 1.7 m tall. They follow the terrain with a walking bob and sway driven by the distance actually walked.
