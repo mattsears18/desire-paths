@@ -8,14 +8,16 @@ const STEP = [1, 1, 1, 1, Math.SQRT2, Math.SQRT2, Math.SQRT2, Math.SQRT2];
 
 /** Footfall/wear can discount a cell, but never below this share of its base cost. */
 const DISCOUNT_FLOOR = 0.3;
-const LOOKAHEAD = 70; // max path cells considered per smoothing step
+const LOOKAHEAD = 200; // max path cells considered per smoothing step
 const MAX_SMOOTH = 4096;
-const CLEARANCE = 0.38;
+const CLEARANCE = 0.45; // a walker is ~1 cell wide
+const HEURISTIC = 0.62; // per-cell lower-ish bound; slightly optimistic is fine, paths get smoothed anyway
 
 export interface Profile {
   lawn: number; // multiplier on grass/trampled cost
   wearA: number; // wear attraction
   socialA: number; // footfall attraction
+  mudA: number; // extra cost per unit of mud
 }
 
 export class Pathfinder {
@@ -28,6 +30,7 @@ export class Pathfinder {
   private readonly cum = new Float32Array(MAX_SMOOTH);
   private wearA = 0;
   private socialA = 0;
+  private mudA = 0;
   expansions = 0; // last A* size, for diagnostics
 
   setProfile(p: Profile): void {
@@ -36,6 +39,7 @@ export class Pathfinder {
     this.tbl[T.TRAMPLED] = BASE_COST[T.TRAMPLED]! * (1 + (p.lawn - 1) * 0.5);
     this.wearA = p.wearA;
     this.socialA = p.socialA;
+    this.mudA = p.mudA;
   }
 
   /** Cost of stepping onto cell i under the current profile. */
@@ -44,7 +48,7 @@ export class Pathfinder {
     if (b === Infinity) return Infinity;
     let d = 1 / (1 + this.wearA * world.wear[i]! + this.socialA * world.presence[i]!);
     if (d < DISCOUNT_FLOOR) d = DISCOUNT_FLOOR;
-    return b * d;
+    return b * d * (1 + this.mudA * world.mud[i]!);
   }
 
   /**
@@ -72,8 +76,9 @@ export class Pathfinder {
     const presence = world.presence;
     const wearA = this.wearA;
     const socialA = this.socialA;
-    const minStep = DISCOUNT_FLOOR * Math.min(tbl[T.SIDEWALK]!, tbl[T.PAVED]!, tbl[T.DIRT]!);
-    const hw = minStep * 1.3; // slightly inflated heuristic: faster, near-optimal
+    const hw = HEURISTIC;
+    const mud = world.mud;
+    const mudA = this.mudA;
 
     const gx = goal % COLS;
     const gy = (goal / COLS) | 0;
@@ -114,7 +119,7 @@ export class Pathfinder {
         if (n >= 4 && (!WALKABLE[terrain[cy * COLS + nx]!] || !WALKABLE[terrain[ny * COLS + cx]!])) continue;
         let d = 1 / (1 + wearA * wear[ni]! + socialA * presence[ni]!);
         if (d < DISCOUNT_FLOOR) d = DISCOUNT_FLOOR;
-        const tentative = gc + base * d * STEP[n]!;
+        const tentative = gc + base * d * (1 + mudA * mud[ni]!) * STEP[n]!;
         const m = mark[ni]!;
         if (m === stamp + 1) continue;
         if (m === stamp && tentative >= g[ni]!) continue;
@@ -169,7 +174,7 @@ export class Pathfinder {
           if (this.lineOk(world, path[i]!, path[j]!, tol * (cum[j]! - cum[i]!) + 0.02)) {
             best = j;
             fails = 0;
-          } else if (++fails >= 8) break;
+          } else if (++fails >= 10) break;
         }
         center(path[best]!);
         i = best;
